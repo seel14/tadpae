@@ -36,7 +36,7 @@ test('สลาฟ: บอตล้วน 2,000 เกม หลายรอบ 
   for (let n = 0; n < 2000; n++) {
     let seed = n * 17 + 3;
     const rng = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
-    const players = P(2 + (n % 3));
+    const players = P(2 + (n % 7));
     const g = new slave.Game(players, { rng, rounds: 3, house: n % 4 !== 0 });
     let steps = 0;
     while (!g.isOver()) {
@@ -52,4 +52,14 @@ test('สลาฟ: บอตล้วน 2,000 เกม หลายรอบ 
       assert.equal(g.players.reduce((s, p) => s + p.hand.length, g.used.length), 52, `ไพ่หาย ${n}`);
     }
   }
+});
+
+test('สลาฟ 8 คน: แจกครบ ตำแหน่งและการแลกไพ่ถูก', () => {
+  const g = new slave.Game(P(8), { rounds: 3 });
+  assert.deepEqual(g.players.map((p) => p.hand.length), [7, 7, 7, 7, 6, 6, 6, 6]);
+  g.lastRanking = g.players.map((p) => p.id);
+  g.startRound();
+  assert.deepEqual(g.pending.map((x) => [x.from, x.to, x.k]), [['p0', 'p7', 2], ['p1', 'p6', 1]]);
+  assert.deepEqual([0, 1, 2, 5, 6, 7].map((i) => g.titleOf(i)), ['คิง', 'ควีน', 'ประชาชน', 'ประชาชน', 'รองสลาฟ', 'สลาฟ']);
+  assert.throws(() => new slave.Game(P(9)));
 });

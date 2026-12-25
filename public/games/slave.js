@@ -67,11 +67,12 @@ function renderTable(state) {
 
   const at = g.players.findIndex((p) => p.id === state.you);
   const me = g.players[at];
+  $('opps').classList.toggle('crowd', g.players.length > 4);
   $('opps').replaceChildren(...[...g.players.slice(at + 1), ...g.players.slice(0, at)].map((p) => {
     const box = el('div', `opp${p.id === g.turn ? ' turn' : ''}${online(p.id) ? '' : ' off'}${p.passed || p.done ? ' passed' : ''}`);
     box.dataset.pid = p.id;
     const fan = el('div', 'fan');
-    for (let i = 0; i < Math.min(p.count, 10); i++) fan.append(el('i'));
+    for (let i = 0; i < Math.min(p.count, g.players.length > 4 ? 6 : 10); i++) fan.append(el('i'));
     box.append(el('div', 'who', p.name + (online(p.id) ? '' : ' (หลุด)')), fan,
       el('div', '', `${p.count} ใบ · ${p.score} แต้ม`), el('div', 'title', p.passed ? 'ผ่าน' : p.title));
     return box;
@@ -168,7 +169,7 @@ GAMES.slave = {
     'ไพ่เล็กไปใหญ่: 3 4 5 6 7 8 9 10 J Q K A 2 · ดอก: ♣ < ♦ < ♥ < ♠',
     'ลงเดี่ยว คู่ ตอง หรือโฟร์ คนถัดไปต้องลงจำนวนเท่ากันที่ใหญ่กว่า หรือกดผ่าน',
     'ผ่านแล้วต้องรอจนล้างกอง คนที่ลงล่าสุดได้เริ่มกองใหม่',
-    'หมดมือตามลำดับได้ตำแหน่ง คิง → ควีน → รองสลาฟ → สลาฟ (3 คน: คิง ประชาชน สลาฟ)',
+    'หมดมือตามลำดับได้ตำแหน่ง คิง → ควีน → รองสลาฟ → สลาฟ (3 คน: คิง ประชาชน สลาฟ · 5 คนขึ้นไปคนกลางเป็นประชาชน) เล่นได้ 2–8 คน',
     'รอบถัดไป สลาฟส่งไพ่ใหญ่สุด 2 ใบให้คิง คิงคืนใบไหนก็ได้ 2 ใบ (รองสลาฟ-ควีน 1 ใบ, เล่น 2 คน 1 ใบ)',
     'กติกาเสริม: ตองกินเดี่ยว โฟร์กินคู่ · ถ้าคิงเดิมไม่ได้หมดมือคนแรก จะตกเป็นสลาฟทันที',
     'ได้แต้มตามอันดับทุกรอบ ครบจำนวนรอบใครแต้มมากสุดชนะ',

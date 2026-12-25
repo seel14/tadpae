@@ -160,7 +160,7 @@ function renderLobby() {
   $('levelBox').hidden = !bots;
   $('botLevel').value = state.botLevel;
   $('botMinus').disabled = !bots;
-  $('botPlus').disabled = state.members.length >= meta.max;
+  $('botPlus').disabled = $('botMax').disabled = state.members.length >= meta.max;
   $('start').disabled = state.members.length < meta.min;
   $('start').textContent = state.members.length < meta.min ? 'รอเพื่อนเข้าห้อง…' : `เริ่มเกม (${state.members.length} คน)`;
 }
@@ -173,6 +173,7 @@ $('start').onclick = () => { mounted = null; send('start', { option: Number($('o
 const addBots = (n) => send('setBots', { count: state.members.filter((m) => m.bot).length + n });
 $('botMinus').onclick = () => addBots(-1);
 $('botPlus').onclick = () => addBots(1);
+$('botMax').onclick = () => addBots(gameList.find((g) => g.id === state.type).max - state.members.length);
 $('botLevel').onchange = () => send('setBotLevel', { level: $('botLevel').value });
 Music.init();
 $('extras').onchange = () => send('setExtras', { on: $('extras').checked });

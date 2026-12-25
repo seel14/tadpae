@@ -11,3 +11,8 @@
 .slave .opp.passed{opacity:.6}
 .slave .opp .title{font-weight:700;min-height:1.4em}
 .ranks{text-align:left;font-weight:700;line-height:2}
+/* โต๊ะใหญ่ 5–8 คน: คู่แข่งเรียงแถวละ 4 */
+.slave #opps.crowd{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.slave #opps.crowd .opp{font-size:11px;padding:4px 2px;line-height:1.35}
+.slave #opps.crowd .fan{zoom:.65}
+.slave .ranks{line-height:1.6}

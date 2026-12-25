@@ -10,8 +10,9 @@ const PORT = process.env.PORT || 3000;
 const AFK_MS = Number(process.env.AFK_MS) || 30000;       // หลุดนานเท่านี้ ระบบเล่นแทน
 const EMPTY_ROOM_MS = 10 * 60 * 1000;
 const BOT_MS = Number(process.env.BOT_MS) || 1300;        // บอตคิดนานเท่านี้
-const BOT_LEVELS = ['easy', 'normal', 'hard'];
-const BOT_NAMES = ['🤖 กาว', '🤖 คลิป', '🤖 กระดุม'];
+const LEVELS = ['easy', 'normal', 'hard'];
+const BOT_LEVELS = [...LEVELS, 'random']; // random = สุ่มให้แต่ละตัวตอนเริ่มเกม
+const BOT_NAMES = ['🤖 กาว', '🤖 คลิป', '🤖 กระดุม', '🤖 เชือก', '🤖 หมุด', '🤖 ดินสอ', '🤖 ยางลบ'];
 
 const app = express();
 app.use(express.static(path.join(__dirname, 'public')));
@@ -60,7 +61,7 @@ function broadcast(room) {
 function nextBotMove(room) {
   if (!room.game || !room.members.some((x) => x.socket)) return null;
   const moves = room.members.filter((x) => x.bot)
-    .map((x) => ({ id: x.id, ...room.game.botMove(x.id, room.botLevel) }))
+    .map((x) => ({ id: x.id, ...room.game.botMove(x.id, x.level || room.botLevel) }))
     .filter((x) => x.action);
   return moves.sort((a, b) => (a.delay || 1) - (b.delay || 1))[0] || null;
 }
@@ -86,7 +87,7 @@ function scheduleBots(room) {
       room.game.autoAct();
     }
     broadcast(room);
-  }, BOT_MS * delay);
+  }, BOT_MS * delay * (room.members.length > 4 ? 0.7 : 1)); // โต๊ะใหญ่ บอตคิดไวขึ้น
 }
 
 // ช่วงรอที่มีเวลาจำกัด (เช่น รอคนค้านคำสั่ง)
@@ -227,7 +228,10 @@ io.on('connection', (socket) => {
   on('setGame', (d) => {
     const r = asHost();
     const { meta } = gameOf(d.game);
-    if (r.members.length > meta.max) throw new RuleError(`เกมนี้เล่นได้ไม่เกิน ${meta.max} คน`);
+    const humans = r.members.filter((x) => !x.bot);
+    if (humans.length > meta.max) throw new RuleError(`เกมนี้เล่นได้ไม่เกิน ${meta.max} คน`);
+    // เปลี่ยนไปเกมที่โต๊ะเล็กกว่า: ตัดบอตส่วนเกินออก
+    r.members = [...humans, ...r.members.filter((x) => x.bot).slice(0, meta.max - humans.length)];
     r.type = meta.id;
     r.game = null;
     broadcast(r);
@@ -267,6 +271,7 @@ io.on('connection', (socket) => {
     const ready = r.members.filter((x) => x.socket || x.bot);
     if (ready.length < mod.meta.min) throw new RuleError(`ต้องมีอย่างน้อย ${mod.meta.min} คน`);
     r.members = ready;
+    for (const x of r.members) if (x.bot) x.level = r.botLevel === 'random' ? LEVELS[Math.floor(Math.random() * LEVELS.length)] : null;
     r.game = mod.create(r.members, d.option, { extras: r.extras });
     broadcast(r);
   });

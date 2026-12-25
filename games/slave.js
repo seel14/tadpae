@@ -7,7 +7,10 @@ const RANKS = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A', 15: '2' }; // 2 ใหญ่
 const value = (c) => c.r * 4 + c.s;
 const label = (c) => `${RANKS[c.r] || c.r}${SUITS[c.s]}`;
 const byValue = (a, b) => value(a) - value(b);
-const TITLES = { 2: ['คิง', 'สลาฟ'], 3: ['คิง', 'ประชาชน', 'สลาฟ'], 4: ['คิง', 'ควีน', 'รองสลาฟ', 'สลาฟ'] };
+const MAX = 8;
+// 4 คนขึ้นไป: คิง ควีน ประชาชน… รองสลาฟ สลาฟ
+const titles = (n) => (n === 2 ? ['คิง', 'สลาฟ'] : n === 3 ? ['คิง', 'ประชาชน', 'สลาฟ']
+  : ['คิง', 'ควีน', ...Array(n - 4).fill('ประชาชน'), 'รองสลาฟ', 'สลาฟ']);
 const buildDeck = () => SUITS.flatMap((_, s) => Array.from({ length: 13 }, (__, i) => ({ id: `s${i + 3}-${s}`, r: i + 3, s })));
 
 // ชุด cards ลงทับ pile ได้ไหม (house = ตองกินเดี่ยว โฟร์กินคู่)
@@ -20,7 +23,7 @@ function beats(cards, pile, house) {
 
 class Game {
   constructor(players, { rounds = 3, house = true, rng = Math.random } = {}) {
-    if (players.length < 2 || players.length > 4) throw new RuleError('ต้องมีผู้เล่น 2–4 คน');
+    if (players.length < 2 || players.length > MAX) throw new RuleError(`ต้องมีผู้เล่น 2–${MAX} คน`);
     this.rng = rng;
     this.house = house;
     this.rounds = rounds;
@@ -38,7 +41,7 @@ class Game {
   get current() { return this.players[this.turn]; }
   done(id) { return this.order.includes(id) || this.fallen.includes(id); }
   get active() { return this.players.filter((p) => !this.done(p.id)); }
-  titleOf(i) { return TITLES[this.players.length][i]; }
+  titleOf(i) { return titles(this.players.length)[i]; }
 
   shuffle(a) {
     for (let i = a.length - 1; i > 0; i--) {
@@ -78,7 +81,7 @@ class Game {
   // สลาฟส่งไพ่ใหญ่สุดให้คิงอัตโนมัติ แล้วคิงเลือกไพ่คืน
   startExchange(ranking) {
     const n = ranking.length;
-    const pairs = n === 4 ? [[0, 3, 2], [1, 2, 1]] : [[0, n - 1, n === 3 ? 2 : 1]];
+    const pairs = n >= 4 ? [[0, n - 1, 2], [1, n - 2, 1]] : [[0, n - 1, n === 3 ? 2 : 1]];
     for (const [hi, lo, k] of pairs) {
       const up = this.player(ranking[hi]);
       const down = this.player(ranking[lo]);
@@ -339,7 +342,7 @@ class Game {
 }
 
 const meta = {
-  id: 'slave', name: 'สลาฟ', tagline: 'ทิ้งไพ่ให้หมดก่อน ชิงตำแหน่งคิง', min: 2, max: 4, order: 3,
+  id: 'slave', name: 'สลาฟ', tagline: 'ทิ้งไพ่ให้หมดก่อน ชิงตำแหน่งคิง', min: 2, max: MAX, order: 3,
   extrasLabel: 'กติกาเสริม: ตองกินเดี่ยว โฟร์กินคู่ คิงตกสวรรค์',
   options: [{ value: 3, label: 'เล่น 3 รอบ' }, { value: 5, label: 'เล่น 5 รอบ' }, { value: 1, label: 'รอบเดียวจบ' }],
 };

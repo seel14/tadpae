@@ -22,7 +22,7 @@
 
 <main id="home" class="screen">
   <h1 class="logo"><span>โต๊ะ</span><span>กระดาษ</span><span>!</span></h1>
-  <p class="tag">รวมเกมการ์ดกระดาษ เล่นออนไลน์ 2–4 คน</p>
+  <p class="tag">รวมเกมการ์ดกระดาษ เล่นออนไลน์ 2–4 คน (สลาฟได้ถึง 8)</p>
   <div class="paper sheet tape">
     <label for="name">ชื่อของคุณ</label>
     <input id="name" maxlength="14" autocomplete="nickname" placeholder="เช่น มะลิ">
@@ -53,6 +53,7 @@
         <button id="botMinus" class="link" type="button" aria-label="ลดบอต">−</button>
         <output id="botCount">0</output>
         <button id="botPlus" class="link" type="button" aria-label="เพิ่มบอต">+</button>
+        <button id="botMax" class="link" type="button">เต็มโต๊ะ</button>
       </div>
       <div id="levelBox">
         <label for="botLevel">ความเก่งของบอต</label>
@@ -60,6 +61,7 @@
           <option value="easy">ง่าย — เล่นพลาดบ่อย</option>
           <option value="normal">กลาง</option>
           <option value="hard">โหด</option>
+          <option value="random">🎲 สุ่ม — แต่ละตัวเก่งไม่เท่ากัน</option>
         </select>
       </div>
       <label class="check"><input type="checkbox" id="extras"> <span id="extrasText"></span></label>
