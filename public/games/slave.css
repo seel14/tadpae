@@ -1,0 +1,13 @@
+.slave #pile{display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:700}
+.slave #pile .set{display:flex;gap:4px}
+.slave #pile .card{--cw:64px}
+.slave #hand{--cw:52px;flex-wrap:wrap;justify-content:center;overflow-y:auto;max-height:44vh;row-gap:10px;padding-left:24px}
+.slave #hand .card,.slave #hand .card:first-child,.slave #hand .card:last-child{margin:0 0 0 -16px}
+.slave #hand .card.can{transform:none}
+.slave #hand .card:not(.can){filter:none;cursor:default}
+.slave #hand .card.no{filter:grayscale(1) brightness(.85);opacity:.55}
+.slave #hand .card.sel{transform:translateY(-10px);outline:3px solid var(--ink)}
+.slave #hand .card.got{box-shadow:0 0 0 3px #f2b632,-2px 4px 6px rgba(0,0,0,.3)}
+.slave .opp.passed{opacity:.6}
+.slave .opp .title{font-weight:700;min-height:1.4em}
+.ranks{text-align:left;font-weight:700;line-height:2}

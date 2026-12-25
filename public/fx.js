@@ -19,8 +19,13 @@ const FX = (() => {
     defuse: () => ['✂️', 'ฉับ! รอด', '#5aa469'],
     boom: () => ['💥', 'ปัง!', '#e4604e'],
     win: () => ['🏆', 'ชนะ!', '#f2b632'],
+    bomb: () => ['💣', 'ตบกอง!', '#b23f31'],
+    clear: () => ['🧹', 'ล้างกอง', '#8a6a52'],
+    out: (e) => [e.n === 0 ? '👑' : '🏁', e.title, e.n === 0 ? '#c98a0c' : '#4a86c5'],
+    dethrone: () => ['👑', 'คิงตกสวรรค์!', '#4a3f45'],
+    tax: (e) => ['🎁', `ส่งส่วย ${e.n} ใบ`, '#7b5ea7'],
   };
-  const BIG = ['boom', 'win', 'plus', 'catch', 'attack'];
+  const BIG = ['boom', 'win', 'plus', 'catch', 'attack', 'bomb', 'dethrone'];
   const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let queue = Promise.resolve();
   let waiting = 0;
@@ -69,7 +74,7 @@ const FX = (() => {
         if (mine && navigator.vibrate) navigator.vibrate([200, 80, 300]);
       } else {
         scraps(layer, x, y, big ? 30 : 14, big ? 220 : 140, [color, '#fbf4e4', '#f2b632']);
-        if (mine && ['plus', 'catch', 'attack'].includes(e.fx)) {
+        if (mine && ['plus', 'catch', 'attack', 'dethrone'].includes(e.fx)) {
           document.body.classList.add('shake');
           if (navigator.vibrate) navigator.vibrate(150);
         }

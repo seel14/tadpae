@@ -90,6 +90,9 @@ const Music = (() => {
     uno: [[660, 660, 0, .12, 'square'], [880, 880, .14, .25, 'square']], catch: [[880, 440, 0, .15, 'square'], [440, 220, .15, .25, 'square']],
     win: [[523, 523, 0, .15, 'triangle'], [659, 659, .15, .15, 'triangle'], [784, 784, .3, .15, 'triangle'], [1047, 1047, .45, .4, 'triangle']],
     boom: [[160, 30, 0, .7, 'sawtooth'], [90, 25, .02, .8, 'square']],
+    bomb: [[250, 50, 0, .4, 'square'], [500, 100, .05, .3, 'sawtooth']], clear: [[700, 300, 0, .15, 'sine']],
+    out: [[523, 523, 0, .12, 'triangle'], [784, 784, .12, .25, 'triangle']], dethrone: [[400, 100, 0, .5, 'sawtooth'], [300, 70, .2, .6, 'square']],
+    tax: [[600, 900, 0, .15, 'triangle']],
   };
   function sfx(kind) {
     if (!on || !ctx || ctx.state !== 'running' || !SFX[kind]) return;

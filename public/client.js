@@ -128,6 +128,7 @@ function render() {
   if (mounted !== state.type) {
     mounted = state.type;
     if (!isReading()) closeModal();
+    $('stage').className = '';
     GAMES[mounted].mount($('stage'));
   }
   GAMES[mounted].render(state);
@@ -154,6 +155,7 @@ function renderLobby() {
   $('optionBox').hidden = !meta.options.length;
   const bots = state.members.filter((m) => m.bot).length;
   $('extras').checked = state.extras;
+  $('extrasText').textContent = meta.extrasLabel || 'ใส่การ์ดพิเศษ';
   $('botCount').textContent = bots;
   $('levelBox').hidden = !bots;
   $('botLevel').value = state.botLevel;

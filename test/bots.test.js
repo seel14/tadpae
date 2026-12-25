@@ -1,7 +1,8 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { games, list } = require('../games');
+const { games, list: all } = require('../games');
+const list = all.filter((g) => g.id !== 'slave'); // สลาฟทดสอบใน slave.test.js
 
 for (const { id } of list) {
   test(`${id}: บอตล้วน 500 เกม เล่นจนจบ ทุกคำสั่งถูกกติกา`, () => {

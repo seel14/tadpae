@@ -8,6 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Mali:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="games/boom.css">
+<link rel="stylesheet" href="games/slave.css">
 <link rel="stylesheet" href="fx.css">
 </head>
 <body>
@@ -61,7 +62,7 @@
           <option value="hard">โหด</option>
         </select>
       </div>
-      <label class="check"><input type="checkbox" id="extras"> ใส่การ์ดพิเศษ</label>
+      <label class="check"><input type="checkbox" id="extras"> <span id="extrasText"></span></label>
       <div id="optionBox">
         <label for="option">รูปแบบเกม</label>
         <select id="option"></select>
@@ -93,5 +94,6 @@
 <!-- เพิ่มเกมใหม่: ใส่สคริปต์หน้าจอของเกมตรงนี้ -->
 <script src="games/uno.js"></script>
 <script src="games/boom.js"></script>
+<script src="games/slave.js"></script>
 </body>
 </html>
