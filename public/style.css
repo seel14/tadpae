@@ -95,3 +95,10 @@ header{width:100%;display:flex;justify-content:space-between;align-items:center;
 @media (max-width:420px){:root{--cw:64px}#center{gap:18px}.pile .card{--cw:74px}}
 @media (max-height:640px){:root{--cw:54px}.pile .card{--cw:62px}#center{min-height:100px}#log div:not(:last-child){display:none}#log{min-height:18px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* โครงหลายเกม */
+#stage{flex:1;min-height:0;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:8px}
+.tiles{display:grid;gap:8px}
+.tile{font:inherit;text-align:left;cursor:pointer;color:var(--ink);background:var(--grain),#fffdf6;border:2px solid transparent;border-radius:10px 6px 12px 7px;padding:8px 12px;box-shadow:2px 3px 0 rgba(58,46,42,.22)}
+.tile strong{display:block}.tile small{display:block;font-size:12px;opacity:.75}
+.tile.on{border-color:var(--ink);background-color:#ffe78a}

@@ -25,7 +25,7 @@ function buildDeck() {
 const cardPoints = (card) => (card.c === 'w' ? 50 : /^\d$/.test(card.v) ? Number(card.v) : 20);
 const cardName = (card) => (card.c === 'w' ? VALUE_NAME[card.v] : `${COLOR_NAME[card.c]} ${VALUE_NAME[card.v] || card.v}`);
 
-class RuleError extends Error {}
+const RuleError = require('./rule-error');
 
 class Game {
   constructor(players, { target = 500, rng = Math.random } = {}) {
@@ -361,4 +361,37 @@ class Game {
   }
 }
 
-module.exports = { Game, RuleError, buildDeck, cardPoints, COLORS };
+// ---------- ส่วนเชื่อมกับระบบห้อง ----------
+const meta = {
+  id: 'uno', name: 'ตัดแปะ!', tagline: 'ทิ้งไพ่ให้หมดมือ (แนว UNO)', min: 2, max: 4, order: 1,
+  options: [
+    { value: 500, label: 'สะสมถึง 500 แต้ม (กติกาทางการ)' },
+    { value: 200, label: 'สะสมถึง 200 แต้ม' },
+    { value: 0, label: 'รอบเดียวจบ' },
+  ],
+};
+const create = (players, option) => new Game(players, { target: [0, 200, 500].includes(option) ? option : 500 });
+
+Object.assign(Game.prototype, {
+  act(pid, d) {
+    switch (d.type) {
+      case 'play': this.play(pid, d.cardId, d.color); break;
+      case 'draw': this.draw(pid); break;
+      case 'pass': this.pass(pid); break;
+      case 'color': this.chooseColor(pid, d.color); break;
+      case 'accept': this.respondDraw4(pid, false); break;
+      case 'challenge': this.privates = [this.respondDraw4(pid, true)]; break;
+      case 'uno': this.callUno(pid); break;
+      case 'catch': this.catchUno(pid); break;
+      case 'nextRound': this.player(pid); if (this.phase === 'roundEnd') this.startRound(); break;
+      default: throw new RuleError('คำสั่งไม่ถูกต้อง');
+    }
+  },
+  drainPrivates() { const p = this.privates || []; this.privates = []; return p; },
+  isOver() { return this.phase === 'gameEnd'; },
+  waitingOn() { return this.phase === 'roundEnd' || this.phase === 'gameEnd' ? null : this.current.id; },
+  deadline() { return null; },
+  timeout() {},
+});
+
+module.exports = { meta, create, Game, RuleError, buildDeck, cardPoints, COLORS };

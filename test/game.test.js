@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { Game, buildDeck, COLORS } = require('../game');
+const { Game, buildDeck, COLORS } = require('../games/uno');
 
 const C = (c, v, n = 0) => ({ id: `t${c}${v}${n}`, c, v });
 function setup(n, hands, top = C('r', '5', 9)) {

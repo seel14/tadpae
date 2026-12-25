@@ -3,7 +3,8 @@ const path = require('path');
 const http = require('http');
 const express = require('express');
 const { Server } = require('socket.io');
-const { Game, RuleError } = require('./game');
+const RuleError = require('./games/rule-error');
+const { games, list } = require('./games');
 
 const PORT = process.env.PORT || 3000;
 const AFK_MS = Number(process.env.AFK_MS) || 30000;       // หลุดนานเท่านี้ ระบบเล่นแทน
@@ -23,26 +24,50 @@ const newCode = () => {
   return code;
 };
 const cleanName = (s) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 14);
+const gameOf = (id) => {
+  if (!Object.hasOwn(games, id)) throw new RuleError('ไม่พบเกมนี้');
+  return games[id];
+};
 
 function broadcast(room) {
-  const events = room.game ? room.game.drainEvents() : [];
+  const g = room.game;
+  const events = g ? g.drainEvents() : [];
+  const privates = g ? g.drainPrivates() : [];
   for (const m of room.members) {
     if (!m.socket) continue;
     m.socket.emit('state', {
       code: room.code,
+      type: room.type,
       you: m.id,
       host: room.host,
       members: room.members.map((x) => ({ id: x.id, name: x.name, online: !!x.socket })),
-      game: room.game ? room.game.view(m.id) : null,
+      game: g ? g.view(m.id) : null,
       events,
     });
+    for (const p of privates) if (p.to === m.id) m.socket.emit('private', p);
   }
   scheduleAfk(room);
+  scheduleDeadline(room);
+}
+
+// ช่วงรอที่มีเวลาจำกัด (เช่น รอคนค้านคำสั่ง)
+function scheduleDeadline(room) {
+  const at = room.game ? room.game.deadline() : null;
+  if (room.deadlineAt === at) return;
+  clearTimeout(room.deadlineTimer);
+  room.deadlineAt = at;
+  if (at) {
+    room.deadlineTimer = setTimeout(() => {
+      room.deadlineAt = null;
+      if (!room.game) return;
+      room.game.timeout();
+      broadcast(room);
+    }, Math.max(0, at - Date.now()) + 20);
+  }
 }
 
 function scheduleAfk(room) {
-  const g = room.game;
-  const actor = g && !['roundEnd', 'gameEnd'].includes(g.phase) ? g.current.id : null;
+  const actor = room.game ? room.game.waitingOn() : null;
   const m = room.members.find((x) => x.id === actor);
   const needed = m && !m.socket && room.members.some((x) => x.socket);
   const key = needed ? actor : null;
@@ -52,13 +77,14 @@ function scheduleAfk(room) {
   if (key) {
     room.afkTimer = setTimeout(() => {
       room.afkKey = null;
-      if (room.game && room.game.current.id === key) { room.game.autoAct(); broadcast(room); }
+      if (room.game && room.game.waitingOn() === key) { room.game.autoAct(); broadcast(room); }
     }, AFK_MS);
   }
 }
 
 function destroy(room) {
   clearTimeout(room.afkTimer);
+  clearTimeout(room.deadlineTimer);
   clearTimeout(room.emptyTimer);
   rooms.delete(room.code);
 }
@@ -74,6 +100,7 @@ function dropMember(room, member) {
 io.on('connection', (socket) => {
   let room = null;
   let me = null;
+  socket.emit('games', list);
 
   const on = (name, fn) => socket.on(name, (data, ack) => {
     const reply = typeof ack === 'function' ? ack : () => {};
@@ -94,6 +121,12 @@ io.on('connection', (socket) => {
     if (!room || !rooms.has(room.code) || !room.members.includes(me) || me.socket !== socket) throw new RuleError('คุณไม่ได้อยู่ในห้องแล้ว');
     return room;
   };
+  const asHost = () => {
+    const r = current();
+    if (r.host !== me.id) throw new RuleError('เฉพาะหัวห้อง');
+    if (r.game && !r.game.isOver()) throw new RuleError('เกมกำลังเล่นอยู่');
+    return r;
+  };
   const leaveCurrent = () => {
     if (room && me && me.socket === socket && room.members.includes(me)) dropMember(room, me);
     room = me = null;
@@ -113,9 +146,10 @@ io.on('connection', (socket) => {
 
   on('create', (d) => {
     const { name, token } = checkIdentity(d);
+    const type = gameOf(d.game).meta.id;
     if (rooms.size >= 500) throw new RuleError('เซิร์ฟเวอร์เต็ม');
     leaveCurrent();
-    const r = { code: newCode(), members: [], game: null, host: null };
+    const r = { code: newCode(), type, members: [], game: null, host: null };
     rooms.set(r.code, r);
     const m = addMember(r, token, name);
     r.host = m.id;
@@ -131,8 +165,9 @@ io.on('connection', (socket) => {
     // กลับเข้าที่เดิม: token ตรง หรือ ชื่อตรงกับคนที่หลุดอยู่
     let m = r.members.find((x) => x.token === token) || r.members.find((x) => !x.socket && x.name === name);
     if (!m) {
+      const { max } = games[r.type].meta;
       if (r.game) throw new RuleError('ห้องนี้เริ่มเกมไปแล้ว');
-      if (r.members.length >= 4) throw new RuleError('ห้องเต็มแล้ว (4 คน)');
+      if (r.members.length >= max) throw new RuleError(`ห้องเต็มแล้ว (${max} คน)`);
       if (r.members.some((x) => x.name === name)) throw new RuleError('ชื่อนี้มีคนใช้ในห้องแล้ว');
     }
     if (room !== r) leaveCurrent();
@@ -143,44 +178,30 @@ io.on('connection', (socket) => {
     return { code: r.code };
   });
 
-  on('start', (d) => {
-    const r = current();
-    if (r.host !== me.id) throw new RuleError('เฉพาะหัวห้อง');
-    if (r.game && r.game.phase !== 'gameEnd') throw new RuleError('เกมกำลังเล่นอยู่');
-    const ready = r.members.filter((x) => x.socket);
-    if (ready.length < 2) throw new RuleError('ต้องมีอย่างน้อย 2 คน');
-    r.members = ready;
-    const target = [0, 200, 500].includes(d.target) ? d.target : 500;
-    r.game = new Game(r.members, { target });
+  on('setGame', (d) => {
+    const r = asHost();
+    const { meta } = gameOf(d.game);
+    if (r.members.length > meta.max) throw new RuleError(`เกมนี้เล่นได้ไม่เกิน ${meta.max} คน`);
+    r.type = meta.id;
+    r.game = null;
     broadcast(r);
   });
 
-  on('nextRound', () => {
-    const r = current();
-    if (!r.game || r.game.phase !== 'roundEnd') return;
-    r.game.startRound();
+  on('start', (d) => {
+    const r = asHost();
+    const mod = games[r.type];
+    const ready = r.members.filter((x) => x.socket);
+    if (ready.length < mod.meta.min) throw new RuleError(`ต้องมีอย่างน้อย ${mod.meta.min} คน`);
+    r.members = ready;
+    r.game = mod.create(r.members, d.option);
     broadcast(r);
   });
 
   on('action', (d) => {
     const r = current();
-    const g = r.game;
-    if (!g) throw new RuleError('เกมยังไม่เริ่ม');
-    const id = me.id;
-    let reveal = null;
-    switch (d.type) {
-      case 'play': g.play(id, d.cardId, d.color); break;
-      case 'draw': g.draw(id); break;
-      case 'pass': g.pass(id); break;
-      case 'color': g.chooseColor(id, d.color); break;
-      case 'accept': g.respondDraw4(id, false); break;
-      case 'challenge': reveal = g.respondDraw4(id, true); break;
-      case 'uno': g.callUno(id); break;
-      case 'catch': g.catchUno(id); break;
-      default: throw new RuleError('คำสั่งไม่ถูกต้อง');
-    }
+    if (!r.game) throw new RuleError('เกมยังไม่เริ่ม');
+    r.game.act(me.id, d);
     broadcast(r);
-    if (reveal) socket.emit('reveal', reveal);
   });
 
   on('leave', () => leaveCurrent());
@@ -200,4 +221,4 @@ io.on('connection', (socket) => {
   });
 });
 
-server.listen(PORT, () => console.log(`ตัดแปะ! พร้อมเล่นที่ http://localhost:${PORT}`));
+server.listen(PORT, () => console.log(`โต๊ะกระดาษ พร้อมเล่นที่ http://localhost:${PORT}`));

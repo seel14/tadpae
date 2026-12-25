@@ -24,3 +24,13 @@
 - server.js  ห้อง / การเชื่อมต่อ
 - public/  หน้าเกม
 - test/  npm test (กติกา) · test/e2e.py (เล่นจริง 4 เบราว์เซอร์ ต้องมี Playwright)
+
+## หลายเกมในเว็บเดียว
+
+คนสร้างห้องเป็นคนเลือกเกม และเปลี่ยนเกมได้ในห้องรอโดยไม่ต้องสร้างห้องใหม่
+ตอนนี้มี ตัดแปะ! (games/uno.js) และ ประทัดซ่อน! (games/boom.js)
+
+### เพิ่มเกมใหม่
+1. `games/<id>.js` export `{ meta, create }` (ดู `games/boom.js`): game ต้องมี `act`, `view`, `drainEvents`, `drainPrivates`, `isOver`, `waitingOn`, `autoAct`, `removePlayer`, `deadline`, `timeout`
+2. `public/games/<id>.js` ลงทะเบียน `GAMES.<id> = { rules, mount, render, private }`
+3. ใส่ `<script>` ใน `public/index.html`

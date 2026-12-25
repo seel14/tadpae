@@ -3,10 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ตัดแปะ! เกมการ์ดกระดาษออนไลน์</title>
+<title>โต๊ะกระดาษ เกมการ์ดออนไลน์</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Mali:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="games/boom.css">
 </head>
 <body>
 <!-- ฟิลเตอร์ขอบกระดาษฉีก -->
@@ -18,11 +19,13 @@
 </svg>
 
 <main id="home" class="screen">
-  <h1 class="logo"><span>ตัด</span><span>แปะ</span><span>!</span></h1>
-  <p class="tag">เกมทิ้งไพ่กระดาษ เล่นออนไลน์ 2–4 คน</p>
+  <h1 class="logo"><span>โต๊ะ</span><span>กระดาษ</span><span>!</span></h1>
+  <p class="tag">รวมเกมการ์ดกระดาษ เล่นออนไลน์ 2–4 คน</p>
   <div class="paper sheet tape">
     <label for="name">ชื่อของคุณ</label>
     <input id="name" maxlength="14" autocomplete="nickname" placeholder="เช่น มะลิ">
+    <div class="label">เลือกเกม</div>
+    <div id="homeGames" class="tiles"></div>
     <button id="create" class="btn g">สร้างห้องใหม่</button>
     <div class="or">หรือเข้าห้องเพื่อน</div>
     <div class="row">
@@ -40,13 +43,13 @@
     <button id="copy" class="btn y">คัดลอกลิงก์ชวนเพื่อน</button>
     <input id="invite" readonly aria-label="ลิงก์ชวนเพื่อน">
     <ul id="memberList"></ul>
+    <strong id="lobbyGame"></strong>
     <div id="hostBox">
-      <label for="target">รูปแบบเกม</label>
-      <select id="target">
-        <option value="0">รอบเดียวจบ</option>
-        <option value="200">สะสมถึง 200 แต้ม</option>
-        <option value="500" selected>สะสมถึง 500 แต้ม (กติกาทางการ)</option>
-      </select>
+      <div id="lobbyGames" class="tiles"></div>
+      <div id="optionBox">
+        <label for="option">รูปแบบเกม</label>
+        <select id="option"></select>
+      </div>
       <button id="start" class="btn r">เริ่มเกม</button>
     </div>
     <p id="waitHost" class="hint">รอหัวห้องกดเริ่มเกม…</p>
@@ -59,20 +62,7 @@
     <span id="info"></span>
     <span><button class="link rulesBtn">กติกา</button> <button class="link leaveBtn">ออก</button></span>
   </header>
-  <section id="opps"></section>
-  <section id="center">
-    <button id="deck" class="pile" aria-label="จั่วไพ่"></button>
-    <div id="discard" class="pile"></div>
-    <div id="swatch"></div>
-  </section>
-  <div id="log" aria-live="polite"></div>
-  <div id="status"></div>
-  <div id="actions">
-    <button id="uno" class="btn r">เหลือใบเดียว!</button>
-    <button id="catch" class="btn y">จับ! ลืมประกาศ</button>
-    <button id="pass" class="btn b">เก็บไว้ (จบตา)</button>
-  </div>
-  <section id="hand" aria-label="ไพ่ในมือ"></section>
+  <div id="stage"></div>
 </main>
 
 <div id="modal" hidden><div class="paper sheet tape" id="modalBody" role="dialog" aria-modal="true"></div></div>
@@ -80,5 +70,8 @@
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="client.js"></script>
+<!-- เพิ่มเกมใหม่: ใส่สคริปต์หน้าจอของเกมตรงนี้ -->
+<script src="games/uno.js"></script>
+<script src="games/boom.js"></script>
 </body>
 </html>

@@ -1,0 +1,11 @@
+.boom .card .face{width:100%;height:100%;border-radius:inherit}
+#hand .card.sel{transform:translateY(-16px);outline:3px solid var(--ink)}
+.boom #hand .card:not(.can){filter:none}
+.bombcount{background:var(--cream);padding:2px 8px;font-size:12px;text-align:center}
+.info-col{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;min-width:74px}
+.opp.dead{opacity:.4;text-decoration:line-through}
+.timer{width:min(260px,80vw);height:8px;background:var(--cream);box-shadow:2px 3px 0 rgba(58,46,42,.2)}
+.timer i{display:block;height:100%;background:var(--r);transform-origin:left}
+.choices{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.picks{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.picks .card{cursor:pointer;--cw:56px}

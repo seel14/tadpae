@@ -22,7 +22,7 @@ with sync_playwright() as p:
         pages[i].fill('#name', n); pages[i].fill('#code', code); pages[i].click('#join')
         pages[i].wait_for_selector('#lobby:not([hidden])')
     pages[0].screenshot(path=f'{shots}/lobby.png')
-    pages[0].select_option('#target', '0'); pages[0].click('#start')
+    pages[0].select_option('#option', '0'); pages[0].click('#start')
     pages[3].wait_for_selector('#table:not([hidden])')
     pages[0].wait_for_timeout(600)
 
