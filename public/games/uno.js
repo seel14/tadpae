@@ -14,6 +14,8 @@ const SHAPE = {
   b: 'M5 110L36 42l13 20 14-32 32 80z',                                                                                        // ภูเขา
 };
 const ICON = {
+  da: (s) => `<g fill="${s}"><rect x="32" y="52" width="22" height="32" rx="3" transform="rotate(-18 43 68)"/><rect x="44" y="56" width="22" height="32" rx="3"/><path d="M50 92h12v10h8L56 114 42 102h8z"/></g>`,
+  se: (s) => `<g fill="none" stroke="${s}" stroke-width="6"><circle cx="50" cy="75" r="23"/><path d="M34 91L66 59M38 66l24 18"/></g>`,
   skip: (s) => `<circle cx="50" cy="75" r="20" fill="none" stroke="${s}" stroke-width="8"/><path d="M36 89L64 61" stroke="${s}" stroke-width="8" stroke-linecap="round"/>`,
   rev: (s) => `<path d="M30 68h30v-11l18 16-18 15V77H30zM70 90H45v11L27 86l18-16v11h25z" fill="${s}" transform="translate(-2 -4)"/>`,
 };
@@ -28,13 +30,13 @@ function face(card) {
   const wild = card.c === 'w';
   const bg = wild ? '#4a3f45' : COL[card.c];
   const dark = wild ? '#2b2328' : DARK[card.c];
-  const label = card.v === 'd2' ? '+2' : card.v === 'wd4' ? '+4' : card.v === 'wild' ? '★' : /^\d$/.test(card.v) ? card.v : '';
-  const corner = label || (card.v === 'skip' ? '⊘' : '⇄');
+  const label = card.v === 'd2' ? '+2' : card.v === 'wd4' ? '+4' : card.v === 'wd6' ? '+6' : card.v === 'swap' ? '⇆' : card.v === 'shuf' ? '↻' : card.v === 'wild' ? '★' : /^\d$/.test(card.v) ? card.v : '';
+  const corner = label || { skip: '⊘', da: '⇊', se: '⊘⊘' }[card.v] || '⇄';
   let mid;
   if (wild) {
     mid = `<g stroke="#fbf4e4" stroke-width="3"><path d="M50 75L18 62 40 30z" fill="${COL.r}"/><path d="M50 75L40 30l40 14z" fill="${COL.y}"/>
       <path d="M50 75l30-31 6 46z" fill="${COL.b}"/><path d="M50 75l36 15-28 30z" fill="${COL.g}"/><path d="M50 75l8 45-40-18z" fill="${COL.r}"/><path d="M50 75l-32 27V62z" fill="${COL.y}"/></g>
-      <circle cx="50" cy="75" r="22" fill="#fbf4e4"/>${txt(50, 86, card.v === 'wd4' ? 28 : 32, label, '#4a3f45')}`;
+      <circle cx="50" cy="75" r="22" fill="#fbf4e4"/>${txt(50, 86, /^wd/.test(card.v) ? 28 : 32, label, '#4a3f45')}`;
   } else {
     mid = `<path d="${SHAPE[card.c]}" fill="rgba(0,0,0,.28)" transform="translate(3 6)"/><path d="${SHAPE[card.c]}" fill="#fbf4e4"/>` +
       (ICON[card.v] ? `<g transform="translate(0 ${card.c === 'b' ? 8 : 0})">${ICON[card.v](dark)}</g>` : txt(50, card.c === 'b' ? 102 : 90, card.v === 'd2' ? 36 : 46, label, dark));
@@ -44,7 +46,7 @@ function face(card) {
     <g transform="translate(50 75) scale(.84) translate(-50 -75)">${mid}</g>${txt(19, 28, 19, corner, '#fff')}<g transform="rotate(180 81 128)">${txt(81, 134, 19, corner, '#fff')}</g></svg>`;
 }
 const describe = (c) => {
-  const v = { skip: 'ข้าม', rev: 'ย้อนทิศ', d2: '+2', wild: 'เปลี่ยนสี', wd4: 'เปลี่ยนสี +4' }[c.v] || c.v;
+  const v = { skip: 'ข้าม', rev: 'ย้อนทิศ', d2: '+2', wild: 'เปลี่ยนสี', wd4: 'เปลี่ยนสี +4', da: 'ทิ้งยกสี', se: 'ข้ามทุกคน', swap: 'สลับมือ', shuf: 'เขย่ารวม', wd6: 'เปลี่ยนสี +6' }[c.v] || c.v;
   return c.c === 'w' ? v : `${CNAME[c.c]} ${v}`;
 };
 function cardEl(card, tag = 'div') {
@@ -84,6 +86,7 @@ function renderTable(state) {
   const others = [...g.players.slice(at + 1), ...g.players.slice(0, at)];
   $('opps').replaceChildren(...others.map((p) => {
     const box = el('div', `opp${p.id === g.turn ? ' turn' : ''}${online(p.id) ? '' : ' off'}`);
+    box.dataset.pid = p.id;
     const fan = el('div', 'fan');
     for (let i = 0; i < Math.min(p.count, 10); i++) fan.append(el('i'));
     box.append(el('div', 'who', p.name + (online(p.id) ? '' : ' (หลุด)')), fan, el('div', '', `${p.count} ใบ · ${p.score} แต้ม`));
@@ -122,7 +125,17 @@ function renderTable(state) {
     if (g.playable.includes(c.id)) n.classList.add('can');
     n.onclick = () => {
       if (!g.playable.includes(c.id)) return toast(myTurn ? 'ใบนี้ยังลงไม่ได้' : 'ยังไม่ถึงตาคุณ');
-      if (c.c === 'w') colorPicker((color) => act('play', { cardId: c.id, color }), true);
+      if (c.v === 'swap' && g.hand.length > 1) {
+        const grid = el('div', 'choices');
+        grid.append(...g.players.filter((p) => p.id !== state.you).map((p) => {
+          const b = el('button', 'btn b', `${p.name} (${p.count} ใบ)`);
+          b.onclick = () => { closeModal(); colorPicker((color) => act('play', { cardId: c.id, color, target: p.id }), true); };
+          return b;
+        }));
+        const x = el('button', 'link', 'ยกเลิก');
+        x.onclick = closeModal;
+        openModal(el('h3', '', 'สลับมือกับใคร'), grid, x);
+      } else if (c.c === 'w') colorPicker((color) => act('play', { cardId: c.id, color }), true);
       else act('play', { cardId: c.id });
     };
     return n;
@@ -144,7 +157,7 @@ function renderPrompt(g, myTurn, nameOf) {
     return openModal(el('h3', '', `${nameOf(g.pendingFrom)} ลง +4 ใส่คุณ`), el('p', 'hint', `สีใหม่คือ${CNAME[g.color]} · ถ้าท้าพลาดจะจั่ว 6 ใบ`), yes, no);
   }
   // ระหว่างเลือกสีของไพ่ตัวเอง ไม่ปิดหน้าต่าง ถ้ายังเป็นตาเรา
-  if (!(myTurn && $('modalBody').querySelector('.colors'))) closeModal();
+  if (!(myTurn && $('modalBody').querySelector('.colors, .choices'))) closeModal();
 }
 
 function renderResult(g) {
@@ -190,6 +203,8 @@ GAMES.uno = {
     '+2 = คนถัดไปจั่ว 2 ใบและเสียตา · ★ = เลือกสีใหม่ · ไม่มีการซ้อน +2/+4',
     '+4 ลงได้อย่างถูกกติกาเมื่อไม่มีสีที่ตรงกับกอง แต่แอบโกงได้ คนโดนมีสิทธิ์ท้า: โกงจริงคนลงจั่ว 4 ท้าพลาดคนท้าจั่ว 6',
     'เหลือ 2 ใบให้กด “เหลือใบเดียว!” ก่อนหรือทันทีหลังลง ถ้าถูกจับก่อนคนถัดไปเล่น จั่ว 2',
+    'การ์ดพิเศษ: ⇊ ทิ้งยกสี = ทิ้งไพ่สีเดียวกันทั้งมือ · ⊘⊘ ข้ามทุกคน = คุณเล่นต่อ',
+    '⇆ สลับมือกับคนที่เลือก · ↻ เขย่ารวมไพ่ทุกคนแล้วแจกใหม่ · +6 ลงได้ทุกเมื่อ ท้าไม่ได้',
     'หมดมือก่อนชนะรอบ ได้แต้มจากไพ่คนอื่น: เลข = ตามหน้าไพ่, ข้าม/ย้อน/+2 = 20, ★/+4 = 50',
   ],
   mount(stage) {

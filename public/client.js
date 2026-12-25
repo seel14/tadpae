@@ -70,10 +70,10 @@ socket.on('state', (s) => {
   for (const e of s.events) {
     if (e.type === 'round') { logLines = []; mounted = null; }
     logLines.push(e.text);
-    if (['uno', 'catch', 'boom', 'nope', 'defuse'].includes(e.type)) toast(e.text, true);
   }
   logLines = logLines.slice(-2);
   render();
+  FX.play(s.events, s.you);
 });
 socket.on('private', (p) => { if (mounted && GAMES[mounted].private) GAMES[mounted].private(p); });
 
@@ -153,6 +153,7 @@ function renderLobby() {
   }
   $('optionBox').hidden = !meta.options.length;
   const bots = state.members.filter((m) => m.bot).length;
+  $('extras').checked = state.extras;
   $('botCount').textContent = bots;
   $('levelBox').hidden = !bots;
   $('botLevel').value = state.botLevel;
@@ -172,6 +173,7 @@ $('botMinus').onclick = () => addBots(-1);
 $('botPlus').onclick = () => addBots(1);
 $('botLevel').onchange = () => send('setBotLevel', { level: $('botLevel').value });
 Music.init();
+$('extras').onchange = () => send('setExtras', { on: $('extras').checked });
 $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText($('invite').value); toast('คัดลอกแล้ว'); }
   catch { $('invite').select(); toast('กดคัดลอกจากช่องด้านล่าง'); }

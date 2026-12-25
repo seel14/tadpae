@@ -9,3 +9,5 @@
 .choices{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .picks{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
 .picks .card{cursor:pointer;--cw:56px}
+.picks .card{position:relative}
+.picks .num{position:absolute;top:-8px;right:-8px;width:26px;height:26px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center}

@@ -8,6 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Mali:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="games/boom.css">
+<link rel="stylesheet" href="fx.css">
 </head>
 <body>
 <!-- ฟิลเตอร์ขอบกระดาษฉีก -->
@@ -60,6 +61,7 @@
           <option value="hard">โหด</option>
         </select>
       </div>
+      <label class="check"><input type="checkbox" id="extras"> ใส่การ์ดพิเศษ</label>
       <div id="optionBox">
         <label for="option">รูปแบบเกม</label>
         <select id="option"></select>
@@ -86,6 +88,7 @@
 <button id="musicFloat" class="link musicBtn" type="button">🔊</button>
 <script src="/socket.io/socket.io.js"></script>
 <script src="music.js"></script>
+<script src="fx.js"></script>
 <script src="client.js"></script>
 <!-- เพิ่มเกมใหม่: ใส่สคริปต์หน้าจอของเกมตรงนี้ -->
 <script src="games/uno.js"></script>

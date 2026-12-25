@@ -10,6 +10,13 @@
     shuffle: { name: 'เขย่ากอง', hint: 'สับกองจั่ว', bg: '#c98a0c' },
     future: { name: 'ส่องกล้อง', hint: 'ดู 3 ใบบน', bg: '#7b5ea7' },
     nope: { name: 'ไม่ได้จ้ะ', hint: 'ค้านคำสั่งได้ทุกตา', bg: '#8a6a52' },
+    reverse: { name: 'ย้อนรอย', hint: 'สลับทิศ ไม่ต้องจั่ว', bg: '#2f7f8f' },
+    bottom: { name: 'ล้วงก้นกอง', hint: 'จั่วใบล่างสุด', bg: '#5d6d7e' },
+    target: { name: 'ชี้เป้า', hint: 'เลือกคนเล่น 2 ตา', bg: '#b23f31' },
+    alter: { name: 'จัดคิว', hint: 'เรียง 3 ใบบน', bg: '#4b4a8f' },
+    super: { name: 'เผ่นเลย', hint: 'ข้ามทุกตาที่ค้าง', bg: '#2f6299' },
+    swapdeck: { name: 'พลิกกอง', hint: 'สลับใบบน-ล่าง', bg: '#8c6d1f' },
+    feral: { name: 'กระดาษเปล่า', hint: 'แทนสัตว์ในคู่/ตอง', bg: '#9a9187' },
     crane: { name: 'นกพับ', hint: 'สะสมคู่/ตอง', bg: '#3f9d9a' },
     frog: { name: 'กบพับ', hint: 'สะสมคู่/ตอง', bg: '#7ea23c' },
     fish: { name: 'ปลาพับ', hint: 'สะสมคู่/ตอง', bg: '#5773b8' },
@@ -20,7 +27,15 @@
   const c = '#fbf4e4';
   const d = 'rgba(58,46,42,.3)';
   const P = (path, fill = c) => `<path d="${path}" fill="${fill}"/>`;
+  const L = (path, w = 7) => `<path d="${path}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>`;
   const ART = {
+    reverse: L('M16 30h40q14 0 14 14M64 54H24q-14 0-14-14') + P('M28 16L8 30l20 14zM52 40l20 14-20 14z'),
+    bottom: P('M16 8h48v12H16zM16 24h48v12H16z', d) + P('M16 40h48v12H16z', '#f2b632') + P('M32 56h16v8h12L40 80 20 64h12z'),
+    target: `<g fill="none" stroke="${c}" stroke-width="6"><circle cx="40" cy="40" r="28"/><circle cx="40" cy="40" r="12"/></g>` + L('M40 2v18M40 60v18M2 40h18M60 40h18'),
+    alter: P('M6 20h22v40H6z') + P('M30 20h22v40H30z', '#f2b632') + P('M54 20h22v40H54z') + L('M16 70q24 14 48 0', 5),
+    super: P('M8 16l26 24-26 24zM34 16l26 24-26 24z') + P('M62 16h10v48H62z'),
+    swapdeck: L('M24 14v50M56 66V16') + P('M10 26l14-22 14 22zM42 54l14 22 14-22z'),
+    feral: P('M14 8h40l14 14v50H14z') + P('M54 8l14 14H54z', d) + L('M30 34q10-14 20 0-2 8-10 12v8M40 62v6', 6).replaceAll(c, '#9a9187'),
     bomb: P('M27 34h26v38H27z', '#e4604e') + P('M27 44h26v6H27zM27 60h26v6H27z') + `<path d="M40 34q0-16 16-18" stroke="${c}" stroke-width="3" fill="none"/>` + P('M58 4l3 9 9-4-5 9 8 5-10 1 1 10-7-8-7 6 3-10-9-3 10-2z', '#f2b632'),
     defuse: `<g stroke="${c}" stroke-width="7" fill="none"><circle cx="24" cy="60" r="10"/><circle cx="56" cy="60" r="10"/><path d="M31 52L56 12M49 52L24 12"/></g>`,
     attack: P('M10 30h34V16l28 24-28 24V50H10z'),
@@ -83,31 +98,39 @@
     <section id="hand" aria-label="ไพ่ในมือ"></section>`;
 
   // ดูว่าไพ่ที่เลือกเป็นชุดอะไร
+  const EXTRA = ['reverse', 'bottom', 'target', 'alter', 'super', 'swapdeck', 'feral'];
+  const SINGLE = ['attack', 'skip', 'favor', 'shuffle', 'future', 'reverse', 'bottom', 'target', 'alter', 'super', 'swapdeck'];
+  const ANIMALS = ['crane', 'frog', 'fish', 'rabbit', 'boat'];
+  // คู่/ตอง: ชนิดเดียวกัน หรือสัตว์ชนิดเดียวกันบวกกระดาษเปล่า
+  function isMatch(cards) {
+    const real = new Set(cards.filter((x) => x.kind !== 'feral').map((x) => x.kind));
+    if (!real.size) return true;
+    return real.size === 1 && (cards.every((x) => x.kind !== 'feral') || ANIMALS.includes([...real][0]));
+  }
   function combo(cards) {
-    const kinds = new Set(cards.map((x) => x.kind));
-    if (cards.length === 1 && ['attack', 'skip', 'favor', 'shuffle', 'future'].includes(cards[0].kind)) return cards[0].kind;
-    if (cards.length === 2 && kinds.size === 1) return 'pair';
-    if (cards.length === 3 && kinds.size === 1) return 'triple';
-    if (cards.length === 5 && kinds.size === 5) return 'five';
+    if (cards.length === 1 && SINGLE.includes(cards[0].kind)) return cards[0].kind;
+    if (cards.length === 2 && isMatch(cards)) return 'pair';
+    if (cards.length === 3 && isMatch(cards)) return 'triple';
+    if (cards.length === 5 && new Set(cards.map((x) => x.kind)).size === 5) return 'five';
     return null;
   }
-
+  const hasFriend = (g) => g.players.some((p) => p.alive && p.id !== last.you && p.count);
+  const fivePossible = (g) => new Set(g.hand.map((x) => x.kind)).size >= 5 && g.discard.some((x) => x.kind !== 'bomb');
   // ใบนี้ใช้ได้ไหมในตาตัวเอง: ลงเดี่ยว ลงคู่/ตอง หรือเป็นส่วนของชุด 5 ใบ
   function usable(card, g) {
-    const friends = g.players.some((p) => p.alive && p.id !== last.you && p.count);
-    if (['attack', 'skip', 'shuffle', 'future'].includes(card.kind)) return true;
+    const friends = hasFriend(g);
+    if (card.kind === 'target') return g.players.some((p) => p.alive && p.id !== last.you) || fivePossible(g);
+    if (SINGLE.includes(card.kind) && card.kind !== 'favor') return true;
     if (card.kind === 'favor' && friends) return true;
-    if (friends && g.hand.filter((x) => x.kind === card.kind).length >= 2) return true;
-    return new Set(g.hand.map((x) => x.kind)).size >= 5 && g.discard.some((x) => x.kind !== 'bomb');
+    if (friends && g.hand.some((x) => x.id !== card.id && isMatch([card, x]))) return true;
+    return fivePossible(g);
   }
   // ใบนี้เลือกเพิ่มจากที่เลือกไว้ได้ไหม (ไม่ได้ = เริ่มเลือกใหม่)
   function joins(card, picked, g) {
     const all = [...picked, card];
-    const kinds = new Set(all.map((x) => x.kind)).size;
-    const friends = g.players.some((p) => p.alive && p.id !== last.you && p.count);
-    if (kinds === 1) return friends && all.length <= 3;
-    return kinds === all.length && all.length <= 5
-      && new Set(g.hand.map((x) => x.kind)).size >= 5 && g.discard.some((x) => x.kind !== 'bomb');
+    if (all.length === 1) return true;
+    if (all.length <= 3 && isMatch(all)) return hasFriend(g);
+    return all.length <= 5 && new Set(all.map((x) => x.kind)).size === all.length && fivePossible(g);
   }
 
   function choose(title, nodes, cls = 'choices') {
@@ -128,8 +151,12 @@
       .map((p) => button('btn b', `${p.name} (${p.count})`, () => next(p.id))));
 
     if (type === 'favor' || type === 'pair') return friends((target) => go({ target }));
+    if (type === 'target') {
+      return choose('ชี้เป้าใคร', g.players.filter((p) => p.alive && p.id !== last.you)
+        .map((p) => button('btn r', p.name, () => go({ target: p.id }))));
+    }
     if (type === 'triple') {
-      return friends((target) => choose('ขอไพ่อะไร', Object.keys(INFO).filter((k) => k !== 'bomb')
+      return friends((target) => choose('ขอไพ่อะไร', Object.keys(INFO).filter((k) => k !== 'bomb' && (g.extras || !EXTRA.includes(k)))
         .map((want) => button('btn y', INFO[want].name, () => go({ target, want })))));
     }
     if (type === 'five') {
@@ -174,6 +201,24 @@
       box.append(...spots.map(([pos, label]) => button('btn y', label, () => { closeModal(); act('insert', { pos }); })));
       return openModal(el('h3', '', 'ซ่อนประทัดไว้ตรงไหน?'), el('p', 'hint', `กองมี ${g.deckCount} ใบ ไม่มีใครเห็นว่าคุณวางตรงไหน`), box);
     }
+    if (g.phase === 'alter' && g.peek) {
+      asking = false;
+      const order = [];
+      const box = el('div', 'picks');
+      const draw = () => box.replaceChildren(...g.peek.map((x) => {
+        const n = cardEl(x, 'button');
+        const at = order.indexOf(x.id);
+        if (at >= 0) n.append(el('b', 'num', String(at + 1)));
+        n.onclick = () => {
+          if (at >= 0) order.splice(at, 1); else order.push(x.id);
+          draw();
+          if (order.length === g.peek.length) { closeModal(); act('arrange', { order }); }
+        };
+        return n;
+      }));
+      draw();
+      return openModal(el('h3', '', 'จัดคิวใหม่'), el('p', 'hint', 'แตะตามลำดับที่จะให้จั่ว (ใบแรกอยู่บนสุด)'), box);
+    }
     if (g.phase === 'favor' && g.pending.target === you) {
       asking = false;
       const box = el('div', 'picks');
@@ -198,7 +243,8 @@
     const others = [...g.players.slice(at + 1), ...g.players.slice(0, at)];
     $('opps').replaceChildren(...others.map((p) => {
       const box = el('div', `opp${p.id === g.turn ? ' turn' : ''}${p.alive ? '' : ' dead'}${online(p.id) ? '' : ' off'}`);
-      const fan = el('div', 'fan');
+      box.dataset.pid = p.id;
+    const fan = el('div', 'fan');
       for (let i = 0; i < Math.min(p.count, 10); i++) fan.append(el('i'));
       box.append(el('div', 'who', p.name + (online(p.id) ? '' : ' (หลุด)')), fan, el('div', '', p.alive ? `${p.count} ใบ` : 'ตกรอบ'));
       return box;
@@ -224,6 +270,7 @@
     if (!g.alive) status = 'คุณตกรอบแล้ว ดูเพื่อนเล่นต่อได้';
     else if (inWindow) status = g.pending.lastBy === state.you ? 'รอดูว่าจะมีใครค้าน…' : 'จะค้านคำสั่งนี้ไหม?';
     else if (g.phase === 'favor') status = `รอ ${nameOf(g.pending.target)} ให้ไพ่`;
+    else if (g.phase === 'alter') status = `${nameOf(g.turn)} กำลังจัดคิวไพ่`;
     else if (g.phase === 'defuse') status = `${nameOf(g.turn)} กำลังซ่อนประทัด`;
     else if (myTurn) status = `ตาคุณ${g.turnsLeft > 1 ? ` (เหลือ ${g.turnsLeft} ตา)` : ''} — ลงไพ่ หรือแตะกองเพื่อจั่วจบตา`;
     else status = `ตาของ ${nameOf(g.turn)}${g.turnsLeft > 1 ? ` (${g.turnsLeft} ตา)` : ''}`;
@@ -274,6 +321,9 @@
       'ย่องผ่าน = จบตาไม่ต้องจั่ว · โยนงาน = จบตา คนถัดไปเล่น 2 ตา (ซ้อนได้ 4, 6)',
       'ขอหน่อย = เพื่อนเลือกไพ่ให้คุณ · เขย่ากอง = สับ · ส่องกล้อง = ดู 3 ใบบน',
       'ไม่ได้จ้ะ = ค้านคำสั่งของใครก็ได้ภายใน 6 วินาที ค้านซ้อนได้ แต่ค้านประทัดหรือกรรไกรไม่ได้',
+      'การ์ดพิเศษ: ย้อนรอย = สลับทิศ · ล้วงก้นกอง = จั่วใบล่าง · ชี้เป้า = เลือกคนโยนงานใส่',
+      'จัดคิว = ดูแล้วเรียง 3 ใบบน · เผ่นเลย = ข้ามทุกตาที่ค้าง · พลิกกอง = สลับใบบนกับใบล่าง',
+      'กระดาษเปล่า = ใช้แทนสัตว์ในคู่หรือตอง',
       'ไพ่เหมือนกัน 2 ใบ = หยิบสุ่มจากเพื่อน · 3 ใบ = ขอไพ่ที่ระบุ · ต่างกัน 5 ใบ = เก็บจากกองทิ้ง',
     ],
     mount(stage) {

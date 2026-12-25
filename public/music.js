@@ -78,7 +78,46 @@ const Music = (() => {
   document.addEventListener('click', unlock);
   document.addEventListener('visibilitychange', sync);
 
+  // เสียงเอฟเฟกต์: [ความถี่เริ่ม, ความถี่จบ, หน่วง, ยาว, คลื่น]
+  const SFX = {
+    plus: [[300, 600, 0, .12, 'square'], [400, 800, .12, .12, 'square'], [500, 1000, .24, .16, 'square']],
+    skip: [[500, 120, 0, .3, 'sawtooth']], sneak: [[700, 900, 0, .07, 'sine'], [600, 800, .12, .07, 'sine'], [500, 700, .24, .07, 'sine']],
+    reverse: [[300, 900, 0, .2, 'triangle'], [900, 300, .2, .2, 'triangle']], skipall: [[500, 120, 0, .2, 'sawtooth'], [500, 120, .15, .25, 'sawtooth']],
+    swap: [[400, 1200, 0, .3, 'sine'], [1200, 400, .1, .3, 'sine']], shuffle: [[200, 500, 0, .08, 'square'], [500, 200, .08, .08, 'square'], [200, 500, .16, .08, 'square'], [500, 200, .24, .08, 'square']],
+    nope: [[180, 90, 0, .25, 'square']], attack: [[200, 700, 0, .15, 'sawtooth'], [700, 200, .15, .2, 'sawtooth']],
+    steal: [[900, 500, 0, .18, 'triangle']], dump: [[900, 200, 0, .4, 'triangle']], wild4: [[150, 600, 0, .4, 'sawtooth']],
+    defuse: [[1500, 1500, 0, .05, 'square'], [1900, 1900, .09, .05, 'square'], [523, 784, .2, .25, 'triangle']],
+    uno: [[660, 660, 0, .12, 'square'], [880, 880, .14, .25, 'square']], catch: [[880, 440, 0, .15, 'square'], [440, 220, .15, .25, 'square']],
+    win: [[523, 523, 0, .15, 'triangle'], [659, 659, .15, .15, 'triangle'], [784, 784, .3, .15, 'triangle'], [1047, 1047, .45, .4, 'triangle']],
+    boom: [[160, 30, 0, .7, 'sawtooth'], [90, 25, .02, .8, 'square']],
+  };
+  function sfx(kind) {
+    if (!on || !ctx || ctx.state !== 'running' || !SFX[kind]) return;
+    const now = ctx.currentTime;
+    for (const [from, to, delay, len, wave] of SFX[kind]) {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = wave;
+      o.frequency.setValueAtTime(from, now + delay);
+      o.frequency.exponentialRampToValueAtTime(to, now + delay + len);
+      g.gain.setValueAtTime(0.6, now + delay);
+      g.gain.exponentialRampToValueAtTime(0.001, now + delay + len);
+      o.connect(g).connect(out);
+      o.start(now + delay);
+      o.stop(now + delay + len + 0.02);
+    }
+    if (kind === 'boom') { // เสียงระเบิดแตกกระจาย
+      const n = ctx.createBufferSource();
+      n.buffer = ctx.createBuffer(1, ctx.sampleRate * 0.7, ctx.sampleRate);
+      const d = n.buffer.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2;
+      n.connect(out);
+      n.start(now);
+    }
+  }
+
   return {
+    sfx,
     toggle() {
       on = !on;
       try { localStorage.setItem('tp-music', on ? 'on' : 'off'); } catch { /* ไม่เป็นไร */ }

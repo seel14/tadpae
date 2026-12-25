@@ -3,9 +3,10 @@
 
 const COLORS = ['r', 'y', 'g', 'b'];
 const COLOR_NAME = { r: 'แดง', y: 'เหลือง', g: 'เขียว', b: 'น้ำเงิน' };
-const VALUE_NAME = { skip: 'ข้าม', rev: 'ย้อนทิศ', d2: '+2', wild: 'เปลี่ยนสี', wd4: 'เปลี่ยนสี +4' };
+const VALUE_NAME = { skip: 'ข้าม', rev: 'ย้อนทิศ', d2: '+2', wild: 'เปลี่ยนสี', wd4: 'เปลี่ยนสี +4', da: 'ทิ้งยกสี', se: 'ข้ามทุกคน', swap: 'สลับมือ', shuf: 'เขย่ารวม', wd6: 'เปลี่ยนสี +6' };
+const SPECIALS = ['da', 'se', 'swap', 'shuf', 'wd6'];
 
-function buildDeck() {
+function buildDeck(extras = false) {
   const deck = [];
   let id = 0;
   const add = (c, v) => deck.push({ id: 'c' + (id++), c, v });
@@ -19,7 +20,11 @@ function buildDeck() {
     }
   }
   for (let n = 0; n < 4; n++) { add('w', 'wild'); add('w', 'wd4'); }
-  return deck; // 108 ใบ
+  if (extras) {
+    for (const c of COLORS) { add(c, 'da'); add(c, 'se'); }
+    for (let n = 0; n < 2; n++) { add('w', 'swap'); add('w', 'shuf'); add('w', 'wd6'); }
+  }
+  return deck; // 108 ใบ + การ์ดพิเศษ 14 ใบ
 }
 
 const cardPoints = (card) => (card.c === 'w' ? 50 : /^\d$/.test(card.v) ? Number(card.v) : 20);
@@ -28,7 +33,8 @@ const cardName = (card) => (card.c === 'w' ? VALUE_NAME[card.v] : `${COLOR_NAME[
 const RuleError = require('./rule-error');
 
 class Game {
-  constructor(players, { target = 500, rng = Math.random } = {}) {
+  constructor(players, { target = 500, rng = Math.random, extras = false } = {}) {
+    this.extras = extras;
     if (players.length < 2 || players.length > 4) throw new RuleError('ต้องมีผู้เล่น 2–4 คน');
     this.rng = rng;
     this.target = target; // 0 = เล่นรอบเดียว
@@ -107,7 +113,7 @@ class Game {
     if (this.phase === 'gameEnd') throw new RuleError('เกมจบแล้ว');
     if (this.round > 0) this.dealer = (this.dealer + 1) % this.players.length;
     this.round++;
-    this.deck = this.shuffle(buildDeck());
+    this.deck = this.shuffle(buildDeck(this.extras));
     this.discard = [];
     this.dir = 1;
     this.unoTarget = null;
@@ -117,7 +123,7 @@ class Game {
     for (const p of this.players) { p.hand = []; p.saidUno = false; this.give(p, 7); }
 
     let first = this.deck.pop();
-    while (first.v === 'wd4') { // กติกา: ใบเปิดเป็น +4 ต้องสอดกลับแล้วเปิดใหม่
+    while (first.v === 'wd4' || SPECIALS.includes(first.v)) { // ใบเปิดเป็น +4 หรือการ์ดพิเศษ ต้องสอดกลับแล้วเปิดใหม่
       this.deck.splice(Math.floor(this.rng() * this.deck.length), 0, first);
       first = this.deck.pop();
     }
@@ -156,7 +162,7 @@ class Game {
     this.log('color', `${this.current.name} เลือกสี${COLOR_NAME[color]}`);
   }
 
-  play(pid, cardId, color) {
+  play(pid, cardId, color, target) {
     this.requireTurn(pid, 'play', 'drawn');
     const p = this.current;
     const i = p.hand.findIndex((c) => c.id === cardId);
@@ -165,6 +171,12 @@ class Game {
     if (this.phase === 'drawn' && card.id !== this.drawnId) throw new RuleError('ลงได้เฉพาะใบที่เพิ่งจั่ว');
     if (!this.matches(card)) throw new RuleError('สีหรือสัญลักษณ์ไม่ตรงกับใบบนกอง');
     if (card.c === 'w' && !COLORS.includes(color)) throw new RuleError('เลือกสีก่อน');
+
+    let friend = null;
+    if (card.v === 'swap' && p.hand.length > 1) {
+      friend = this.players.find((x) => x.id === target && x !== p);
+      if (!friend) throw new RuleError('เลือกคนที่จะสลับมือ');
+    }
 
     this.beginAction(pid);
     const prevColor = this.color;
@@ -175,36 +187,70 @@ class Game {
     this.color = card.c === 'w' ? color : card.c;
     this.log('play', `${p.name} ลง ${cardName(card)}${card.c === 'w' ? ` → สี${COLOR_NAME[color]}` : ''}`, { by: p.id });
 
-    if (p.hand.length === 1) {
-      if (p.saidUno) this.log('uno', `${p.name}: "เหลือใบเดียว!"`, { by: p.id });
-      else this.unoTarget = p.id;
-    }
-    p.saidUno = false;
-
     const two = this.players.length === 2;
     const next = this.players[this.nextIndex()];
+    if (card.v === 'da') this.discardColor(p, card.c);
+    const declared = p.saidUno;
+    p.saidUno = false;
+    if (p.hand.length === 1) {
+      if (declared) this.log('uno', `${p.name}: "เหลือใบเดียว!"`, { by: p.id, fx: 'uno', who: p.id });
+      else this.unoTarget = p.id;
+    }
+    // หมดมือแล้วชนะทันที ผลของการ์ดสลับ/เขย่าไม่ต้องทำ
+    if (p.hand.length && card.v === 'swap') this.swapHands(p, friend);
+    if (p.hand.length && card.v === 'shuf') this.shuffleHands();
 
     if (card.v === 'wd4') {
       this.pending = { from: p.id, prevColor, bluff };
       this.advance();
       this.phase = 'challenge';
+      this.log('wd4', `${this.current.name} โดน +4!`, { fx: 'wild4', who: this.current.id });
       return;
     }
     if (card.v === 'skip') {
-      this.log('skip', `${next.name} ถูกข้าม`);
+      this.log('skip', `${next.name} ถูกข้าม`, { fx: 'skip', who: next.id });
       this.advance(2);
+    } else if (card.v === 'se') {
+      this.log('skip', `ข้ามทุกคน! ${p.name} เล่นต่อ`, { fx: 'skipall', who: p.id });
+      this.advance(0);
     } else if (card.v === 'rev') {
       this.dir *= -1;
-      if (two) { this.log('skip', `${next.name} ถูกข้าม`); this.advance(2); } // 2 คน: ย้อน = ข้าม
-      else { this.log('rev', 'ย้อนทิศ!'); this.advance(); }
-    } else if (card.v === 'd2') {
-      this.give(next, 2);
-      this.log('draw', `${next.name} จั่ว 2 ใบ และถูกข้าม`);
+      if (two) { this.log('skip', `${next.name} ถูกข้าม`, { fx: 'skip', who: next.id }); this.advance(2); } // 2 คน: ย้อน = ข้าม
+      else { this.log('rev', 'ย้อนทิศ!', { fx: 'reverse' }); this.advance(); }
+    } else if (card.v === 'd2' || card.v === 'wd6') {
+      const n = card.v === 'd2' ? 2 : 6;
+      this.give(next, n);
+      this.log('draw', `${next.name} จั่ว ${n} ใบ และถูกข้าม`, { fx: 'plus', n, who: next.id });
       this.advance(2);
     } else {
       this.advance();
     }
     if (!p.hand.length) this.endRound(p);
+  }
+
+  discardColor(p, color) {
+    const gone = p.hand.filter((c) => c.c === color);
+    p.hand = p.hand.filter((c) => c.c !== color);
+    this.discard.splice(this.discard.length - 1, 0, ...gone); // สอดใต้ใบบนสุด
+    this.log('discard', `${p.name} ทิ้งสี${COLOR_NAME[color]}อีก ${gone.length} ใบ`, { fx: 'dump', n: gone.length, who: p.id });
+  }
+  // หลังไพ่เปลี่ยนมือ ใครเหลือใบเดียวต้องประกาศใหม่
+  resetUno() {
+    for (const x of this.players) x.saidUno = false;
+    const lone = this.players.find((x) => x.hand.length === 1);
+    this.unoTarget = lone ? lone.id : null;
+  }
+  swapHands(p, friend) {
+    [p.hand, friend.hand] = [friend.hand, p.hand];
+    this.resetUno();
+    this.log('swap', `${p.name} สลับมือกับ ${friend.name}!`, { fx: 'swap', who: friend.id, by: p.id });
+  }
+  shuffleHands() {
+    const all = this.shuffle(this.players.flatMap((x) => x.hand));
+    for (const x of this.players) x.hand = [];
+    for (let i = 0; i < all.length; i++) this.players[this.nextIndex(this.turn, i + 1)].hand.push(all[i]);
+    this.resetUno();
+    this.log('shuffle', 'เขย่ารวมไพ่ทุกคน แล้วแจกใหม่!', { fx: 'shuffle' });
   }
 
   draw(pid) {
@@ -238,17 +284,17 @@ class Game {
     let reveal = null;
     if (!challenge) {
       this.give(victim, 4);
-      this.log('draw', `${victim.name} จั่ว 4 ใบ และถูกข้าม`);
+      this.log('draw', `${victim.name} จั่ว 4 ใบ และถูกข้าม`, { fx: 'plus', n: 4, who: victim.id });
       this.advance();
     } else {
       reveal = { to: victim.id, name: offender.name, color: prevColor, hand: offender.hand.map((c) => ({ ...c })) };
       if (bluff) {
         this.give(offender, 4);
-        this.log('challenge', `ท้าสำเร็จ! ${offender.name} โกง +4 ต้องจั่ว 4 ใบเอง`);
+        this.log('challenge', `ท้าสำเร็จ! ${offender.name} โกง +4 ต้องจั่ว 4 ใบเอง`, { fx: 'plus', n: 4, who: offender.id });
         this.phase = 'play'; // ผู้ท้าเล่นตาตัวเองต่อ
       } else {
         this.give(victim, 6);
-        this.log('challenge', `ท้าพลาด! ${victim.name} จั่ว 6 ใบ และถูกข้าม`);
+        this.log('challenge', `ท้าพลาด! ${victim.name} จั่ว 6 ใบ และถูกข้าม`, { fx: 'plus', n: 6, who: victim.id });
         this.advance();
       }
     }
@@ -266,7 +312,7 @@ class Game {
     } else {
       throw new RuleError('ตอนนี้ยังประกาศไม่ได้');
     }
-    this.log('uno', `${p.name}: "เหลือใบเดียว!"`, { by: pid });
+    this.log('uno', `${p.name}: "เหลือใบเดียว!"`, { by: pid, fx: 'uno', who: pid });
   }
 
   catchUno(pid) {
@@ -275,7 +321,7 @@ class Game {
     const target = this.player(this.unoTarget);
     this.unoTarget = null;
     this.give(target, 2);
-    this.log('catch', `${catcher.name} จับได้! ${target.name} ลืมประกาศ จั่ว 2 ใบ`);
+    this.log('catch', `${catcher.name} จับได้! ${target.name} ลืมประกาศ จั่ว 2 ใบ`, { fx: 'catch', n: 2, who: target.id });
   }
 
   // ---------- จบรอบ / ออกจากเกม ----------
@@ -292,7 +338,7 @@ class Game {
       points,
       hands: this.players.map((p) => ({ id: p.id, name: p.name, score: p.score, hand: p.hand })),
     };
-    this.log('win', `${winner.name} ${over ? 'ชนะเกม' : 'ชนะรอบนี้'}! +${points} แต้ม`);
+    this.log('win', `${winner.name} ${over ? 'ชนะเกม' : 'ชนะรอบนี้'}! +${points} แต้ม`, { fx: 'win', who: winner.id });
   }
 
   removePlayer(pid) {
@@ -370,12 +416,12 @@ const meta = {
     { value: 0, label: 'รอบเดียวจบ' },
   ],
 };
-const create = (players, option) => new Game(players, { target: [0, 200, 500].includes(option) ? option : 500 });
+const create = (players, option, { extras = false } = {}) => new Game(players, { target: [0, 200, 500].includes(option) ? option : 500, extras });
 
 Object.assign(Game.prototype, {
   act(pid, d) {
     switch (d.type) {
-      case 'play': this.play(pid, d.cardId, d.color); break;
+      case 'play': this.play(pid, d.cardId, d.color, d.target); break;
       case 'draw': this.draw(pid); break;
       case 'pass': this.pass(pid); break;
       case 'color': this.chooseColor(pid, d.color); break;
@@ -412,7 +458,11 @@ Object.assign(Game.prototype, {
       const n = (c) => me.hand.filter((x) => x.c === c).length;
       return [...COLORS].sort((a, b) => n(b) - n(a))[0];
     };
-    const play = (card) => ({ action: { type: 'play', cardId: card.id, color: card.c === 'w' ? bestColor() : undefined } });
+    const play = (card) => {
+      const others = this.players.filter((x) => x !== me);
+      const target = card.v !== 'swap' ? undefined : easy ? any(others).id : [...others].sort((a, b) => a.hand.length - b.hand.length)[0].id;
+      return { action: { type: 'play', cardId: card.id, color: card.c === 'w' ? bestColor() : undefined, target } };
+    };
     if (this.phase === 'chooseColor') return { action: { type: 'color', color: bestColor() } };
     if (this.phase === 'challenge') return { action: { type: chance(0, 0.1, 0.2) ? 'challenge' : 'accept' } };
     const ids = this.playableIds(pid);
@@ -427,4 +477,4 @@ Object.assign(Game.prototype, {
   timeout() {},
 });
 
-module.exports = { meta, create, Game, RuleError, buildDeck, cardPoints, COLORS };
+module.exports = { meta, create, Game, RuleError, buildDeck, cardPoints, COLORS, SPECIALS };

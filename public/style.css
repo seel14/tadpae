@@ -111,4 +111,6 @@ header{width:100%;display:flex;justify-content:space-between;align-items:center;
 .bots output{min-width:24px;font-size:22px}
 #musicFloat{position:fixed;top:10px;right:10px;z-index:5}
 #table:not([hidden])~#musicFloat{display:none}
+.check{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;cursor:pointer}
+.check input{width:20px;height:20px;accent-color:var(--g)}
 #levelBox{display:flex;flex-direction:column;gap:4px}

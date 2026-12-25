@@ -44,6 +44,7 @@ function broadcast(room) {
       you: m.id,
       host: room.host,
       botLevel: room.botLevel,
+      extras: room.extras,
       members: room.members.map((x) => ({ id: x.id, name: x.name, bot: !!x.bot, online: !!(x.bot || x.socket) })),
       game: g ? g.view(m.id) : null,
       events,
@@ -189,7 +190,7 @@ io.on('connection', (socket) => {
     const type = gameOf(d.game).meta.id;
     if (rooms.size >= 500) throw new RuleError('เซิร์ฟเวอร์เต็ม');
     leaveCurrent();
-    const r = { code: newCode(), type, members: [], game: null, host: null, botLevel: 'easy' };
+    const r = { code: newCode(), type, members: [], game: null, host: null, botLevel: 'easy', extras: true };
     rooms.set(r.code, r);
     const m = addMember(r, token, name);
     r.host = m.id;
@@ -254,13 +255,19 @@ io.on('connection', (socket) => {
     broadcast(r);
   });
 
+  on('setExtras', (d) => {
+    const r = asHost();
+    r.extras = !!d.on;
+    broadcast(r);
+  });
+
   on('start', (d) => {
     const r = asHost();
     const mod = games[r.type];
     const ready = r.members.filter((x) => x.socket || x.bot);
     if (ready.length < mod.meta.min) throw new RuleError(`ต้องมีอย่างน้อย ${mod.meta.min} คน`);
     r.members = ready;
-    r.game = mod.create(r.members, d.option);
+    r.game = mod.create(r.members, d.option, { extras: r.extras });
     broadcast(r);
   });
 
