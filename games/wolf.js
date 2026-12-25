@@ -62,8 +62,9 @@ class Game {
   announce(text, extra) { this.say('sys', text); if (extra) this.log('news', text, extra); }
   setPhase(phase, seconds) {
     this.phase = phase;
-    // ช่วงใหม่ต้องได้เวลาสิ้นสุดใหม่เสมอ
-    this.until = Math.max(this.now() + seconds * 1000, (this.until || 0) + 1);
+    // เซิร์ฟเวอร์ตั้งเวลาใหม่เมื่อค่าเปลี่ยน จึงห้ามซ้ำกับค่าเดิม
+    const at = this.now() + seconds * 1000;
+    this.until = at === this.until ? at + 1 : at;
   }
 
   startNight() {
@@ -404,7 +405,7 @@ class Game {
 
 const meta = {
   id: 'wolf', name: 'หมู่บ้านหมาป่า', tagline: 'หาหมาป่าก่อนหมู่บ้านจะหมด (แนว Werewolf)', min: MIN, max: MAX, order: 4,
-  extrasLabel: 'บทบาทเสริม: แม่มด และ นายพราน (7 คนขึ้นไป)',
+  extrasLabel: 'บทบาทเสริม: แม่มด (7 คนขึ้นไปมีนายพรานด้วย)',
   options: [{ value: 120, label: 'คุยกลางวัน 2 นาที' }, { value: 60, label: 'คุยกลางวัน 1 นาที' }, { value: 300, label: 'คุยกลางวัน 5 นาที' }],
 };
 const create = (players, option, { extras = false } = {}) => new Game(players, { day: [60, 120, 300].includes(option) ? option : 120, extras });

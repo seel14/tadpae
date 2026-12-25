@@ -38,6 +38,13 @@ test('หมาป่า: หมอช่วยได้ แม่มด โห�
   assert.equal(g.winner, 'village');
 });
 
+test('หมาป่า: แต่ละช่วงนับเวลาใหม่ ไม่ทบของช่วงก่อน', () => {
+  const g = fixed(['wolf', 'seer', 'guard', 'villager', 'villager'], false);
+  night(g, 'p0', 'p3'); night(g, 'p1', 'p0'); night(g, 'p2', 'p4');
+  for (const p of g.alive) g.act(p.id, { type: 'ready' });
+  assert.ok(g.view('p0').msLeft <= 45000);
+});
+
 test('หมาป่า: แชทลับกลางคืน และวิญญาณ', () => {
   const g = fixed(['wolf', 'wolf', 'seer', 'guard', 'villager', 'villager', 'villager'], false);
   g.act('p0', { type: 'chat', text: 'กินใครดี' });
