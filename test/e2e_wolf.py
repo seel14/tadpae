@@ -32,8 +32,8 @@ with sync_playwright() as p:
             targets = pg.locator('.wolf .who.can:not(.sel)')
             if ready.count(): ready.click(timeout=500)
             elif ok.count(): ok.click(timeout=500)
-            elif targets.count() and not pg.locator('.wolf .who.sel').count():
-                targets.nth(random.randrange(targets.count())).click(timeout=500)
+            elif (n := targets.count()) and not pg.locator('.wolf .who.sel').count():
+                targets.nth(random.randrange(n)).click(timeout=500)
         except Exception as e:
             if 'Timeout' not in str(e): raise
         pg.wait_for_timeout(200)
