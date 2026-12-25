@@ -1,0 +1,364 @@
+'use strict';
+// ระบบกติกาล้วน ๆ (ไม่รู้จักเน็ตเวิร์ก) — เซิร์ฟเวอร์เป็นผู้ตัดสินคนเดียว
+
+const COLORS = ['r', 'y', 'g', 'b'];
+const COLOR_NAME = { r: 'แดง', y: 'เหลือง', g: 'เขียว', b: 'น้ำเงิน' };
+const VALUE_NAME = { skip: 'ข้าม', rev: 'ย้อนทิศ', d2: '+2', wild: 'เปลี่ยนสี', wd4: 'เปลี่ยนสี +4' };
+
+function buildDeck() {
+  const deck = [];
+  let id = 0;
+  const add = (c, v) => deck.push({ id: 'c' + (id++), c, v });
+  for (const c of COLORS) {
+    add(c, '0');
+    for (let n = 0; n < 2; n++) {
+      for (let v = 1; v <= 9; v++) add(c, String(v));
+      add(c, 'skip');
+      add(c, 'rev');
+      add(c, 'd2');
+    }
+  }
+  for (let n = 0; n < 4; n++) { add('w', 'wild'); add('w', 'wd4'); }
+  return deck; // 108 ใบ
+}
+
+const cardPoints = (card) => (card.c === 'w' ? 50 : /^\d$/.test(card.v) ? Number(card.v) : 20);
+const cardName = (card) => (card.c === 'w' ? VALUE_NAME[card.v] : `${COLOR_NAME[card.c]} ${VALUE_NAME[card.v] || card.v}`);
+
+class RuleError extends Error {}
+
+class Game {
+  constructor(players, { target = 500, rng = Math.random } = {}) {
+    if (players.length < 2 || players.length > 4) throw new RuleError('ต้องมีผู้เล่น 2–4 คน');
+    this.rng = rng;
+    this.target = target; // 0 = เล่นรอบเดียว
+    this.players = players.map((p) => ({ id: p.id, name: p.name, hand: [], score: 0 }));
+    this.dealer = Math.floor(rng() * this.players.length);
+    this.round = 0;
+    this.events = [];
+    this.startRound();
+  }
+
+  // ---------- ตัวช่วย ----------
+  log(type, text, extra = {}) { this.events.push({ type, text, ...extra }); }
+  drainEvents() { const e = this.events; this.events = []; return e; }
+  get top() { return this.discard[this.discard.length - 1]; }
+  get current() { return this.players[this.turn]; }
+  player(pid) {
+    const p = this.players.find((x) => x.id === pid);
+    if (!p) throw new RuleError('ไม่พบผู้เล่น');
+    return p;
+  }
+  shuffle(a) {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(this.rng() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  nextIndex(from = this.turn, steps = 1) {
+    const n = this.players.length;
+    return (((from + this.dir * steps) % n) + n) % n;
+  }
+  give(p, count) {
+    const got = [];
+    for (let i = 0; i < count; i++) {
+      if (!this.deck.length) {
+        if (this.discard.length <= 1) break;
+        const top = this.discard.pop();
+        this.deck = this.shuffle(this.discard);
+        this.discard = [top];
+        this.log('shuffle', 'กองจั่วหมด — สับกองทิ้งกลับมาใช้ใหม่');
+      }
+      const card = this.deck.pop();
+      p.hand.push(card);
+      got.push(card);
+    }
+    if (p.hand.length > 1) {
+      p.saidUno = false;
+      if (this.unoTarget === p.id) this.unoTarget = null;
+    }
+    return got;
+  }
+  matches(card) { return card.c === 'w' || card.c === this.color || card.v === this.top.v; }
+  playableIds(pid) {
+    if (this.current.id !== pid) return [];
+    if (this.phase === 'play') return this.current.hand.filter((c) => this.matches(c)).map((c) => c.id);
+    if (this.phase === 'drawn') return [this.drawnId];
+    return [];
+  }
+  // ผู้เล่นคนอื่นเริ่มตาแล้ว = หมดสิทธิ์จับคนลืมประกาศ
+  beginAction(pid) {
+    if (this.unoTarget && this.unoTarget !== pid) this.unoTarget = null;
+  }
+  requireTurn(pid, ...phases) {
+    if (this.phase === 'roundEnd' || this.phase === 'gameEnd') throw new RuleError('รอบนี้จบแล้ว');
+    if (this.current.id !== pid) throw new RuleError('ยังไม่ถึงตาคุณ');
+    if (!phases.includes(this.phase)) throw new RuleError('ทำแบบนั้นตอนนี้ไม่ได้');
+  }
+  advance(steps = 1) {
+    this.turn = this.nextIndex(this.turn, steps);
+    this.phase = 'play';
+    this.drawnId = null;
+  }
+
+  // ---------- เริ่มรอบ ----------
+  startRound() {
+    if (this.phase === 'gameEnd') throw new RuleError('เกมจบแล้ว');
+    if (this.round > 0) this.dealer = (this.dealer + 1) % this.players.length;
+    this.round++;
+    this.deck = this.shuffle(buildDeck());
+    this.discard = [];
+    this.dir = 1;
+    this.unoTarget = null;
+    this.pending = null;
+    this.drawnId = null;
+    this.result = null;
+    for (const p of this.players) { p.hand = []; p.saidUno = false; this.give(p, 7); }
+
+    let first = this.deck.pop();
+    while (first.v === 'wd4') { // กติกา: ใบเปิดเป็น +4 ต้องสอดกลับแล้วเปิดใหม่
+      this.deck.splice(Math.floor(this.rng() * this.deck.length), 0, first);
+      first = this.deck.pop();
+    }
+    this.discard.push(first);
+    this.color = first.c === 'w' ? null : first.c;
+    this.turn = this.nextIndex(this.dealer);
+    this.phase = 'play';
+    this.log('round', `เริ่มรอบที่ ${this.round} · ใบเปิดคือ ${cardName(first)}`);
+    this.applyOpening(first);
+  }
+
+  applyOpening(first) {
+    if (first.v === 'wild') {
+      this.phase = 'chooseColor';
+    } else if (first.v === 'skip') {
+      this.log('skip', `${this.current.name} ถูกข้าม`);
+      this.advance();
+    } else if (first.v === 'd2') {
+      this.give(this.current, 2);
+      this.log('draw', `${this.current.name} จั่ว 2 ใบ และถูกข้าม`);
+      this.advance();
+    } else if (first.v === 'rev') {
+      this.dir = -1;
+      this.turn = this.dealer; // เจ้ามือเริ่มก่อน แล้ววนย้อนทาง
+      this.log('rev', 'ย้อนทิศ — เจ้ามือเริ่มก่อน');
+    }
+  }
+
+  // ---------- การกระทำ ----------
+  chooseColor(pid, color) {
+    this.requireTurn(pid, 'chooseColor');
+    if (!COLORS.includes(color)) throw new RuleError('สีไม่ถูกต้อง');
+    this.beginAction(pid);
+    this.color = color;
+    this.phase = 'play';
+    this.log('color', `${this.current.name} เลือกสี${COLOR_NAME[color]}`);
+  }
+
+  play(pid, cardId, color) {
+    this.requireTurn(pid, 'play', 'drawn');
+    const p = this.current;
+    const i = p.hand.findIndex((c) => c.id === cardId);
+    if (i < 0) throw new RuleError('คุณไม่มีไพ่ใบนี้');
+    const card = p.hand[i];
+    if (this.phase === 'drawn' && card.id !== this.drawnId) throw new RuleError('ลงได้เฉพาะใบที่เพิ่งจั่ว');
+    if (!this.matches(card)) throw new RuleError('สีหรือสัญลักษณ์ไม่ตรงกับใบบนกอง');
+    if (card.c === 'w' && !COLORS.includes(color)) throw new RuleError('เลือกสีก่อน');
+
+    this.beginAction(pid);
+    const prevColor = this.color;
+    // +4 ผิดกติกาถ้ายังถือ "สี" ที่ตรงกับสีปัจจุบันอยู่
+    const bluff = card.v === 'wd4' && p.hand.some((c) => c.id !== card.id && c.c === prevColor);
+    p.hand.splice(i, 1);
+    this.discard.push(card);
+    this.color = card.c === 'w' ? color : card.c;
+    this.log('play', `${p.name} ลง ${cardName(card)}${card.c === 'w' ? ` → สี${COLOR_NAME[color]}` : ''}`, { by: p.id });
+
+    if (p.hand.length === 1) {
+      if (p.saidUno) this.log('uno', `${p.name}: "เหลือใบเดียว!"`, { by: p.id });
+      else this.unoTarget = p.id;
+    }
+    p.saidUno = false;
+
+    const two = this.players.length === 2;
+    const next = this.players[this.nextIndex()];
+
+    if (card.v === 'wd4') {
+      this.pending = { from: p.id, prevColor, bluff };
+      this.advance();
+      this.phase = 'challenge';
+      return;
+    }
+    if (card.v === 'skip') {
+      this.log('skip', `${next.name} ถูกข้าม`);
+      this.advance(2);
+    } else if (card.v === 'rev') {
+      this.dir *= -1;
+      if (two) { this.log('skip', `${next.name} ถูกข้าม`); this.advance(2); } // 2 คน: ย้อน = ข้าม
+      else { this.log('rev', 'ย้อนทิศ!'); this.advance(); }
+    } else if (card.v === 'd2') {
+      this.give(next, 2);
+      this.log('draw', `${next.name} จั่ว 2 ใบ และถูกข้าม`);
+      this.advance(2);
+    } else {
+      this.advance();
+    }
+    if (!p.hand.length) this.endRound(p);
+  }
+
+  draw(pid) {
+    this.requireTurn(pid, 'play');
+    this.beginAction(pid);
+    const p = this.current;
+    const [card] = this.give(p, 1);
+    this.log('draw', `${p.name} จั่ว 1 ใบ`);
+    if (card && this.matches(card)) {
+      this.phase = 'drawn'; // ลงใบที่จั่วได้ทันที หรือเก็บไว้
+      this.drawnId = card.id;
+    } else {
+      this.advance();
+    }
+  }
+
+  pass(pid) {
+    this.requireTurn(pid, 'drawn');
+    this.beginAction(pid);
+    this.advance();
+  }
+
+  // ผู้ที่โดน +4 เลือก: ยอมรับ หรือ ท้าจับโกง
+  respondDraw4(pid, challenge) {
+    this.requireTurn(pid, 'challenge');
+    this.beginAction(pid);
+    const victim = this.current;
+    const { from, prevColor, bluff } = this.pending;
+    const offender = this.player(from);
+    this.pending = null;
+    let reveal = null;
+    if (!challenge) {
+      this.give(victim, 4);
+      this.log('draw', `${victim.name} จั่ว 4 ใบ และถูกข้าม`);
+      this.advance();
+    } else {
+      reveal = { to: victim.id, name: offender.name, color: prevColor, hand: offender.hand.map((c) => ({ ...c })) };
+      if (bluff) {
+        this.give(offender, 4);
+        this.log('challenge', `ท้าสำเร็จ! ${offender.name} โกง +4 ต้องจั่ว 4 ใบเอง`);
+        this.phase = 'play'; // ผู้ท้าเล่นตาตัวเองต่อ
+      } else {
+        this.give(victim, 6);
+        this.log('challenge', `ท้าพลาด! ${victim.name} จั่ว 6 ใบ และถูกข้าม`);
+        this.advance();
+      }
+    }
+    if (!offender.hand.length) this.endRound(offender);
+    return reveal;
+  }
+
+  callUno(pid) {
+    const p = this.player(pid);
+    if (this.unoTarget === pid) {
+      this.unoTarget = null;
+    } else if (this.current.id === pid && p.hand.length === 2 && this.playableIds(pid).length && !p.saidUno) {
+      p.saidUno = true;
+      return; // จะประกาศออกเสียงเมื่อลงใบแล้ว
+    } else {
+      throw new RuleError('ตอนนี้ยังประกาศไม่ได้');
+    }
+    this.log('uno', `${p.name}: "เหลือใบเดียว!"`, { by: pid });
+  }
+
+  catchUno(pid) {
+    const catcher = this.player(pid);
+    if (!this.unoTarget || this.unoTarget === pid) throw new RuleError('ไม่มีใครให้จับ');
+    const target = this.player(this.unoTarget);
+    this.unoTarget = null;
+    this.give(target, 2);
+    this.log('catch', `${catcher.name} จับได้! ${target.name} ลืมประกาศ จั่ว 2 ใบ`);
+  }
+
+  // ---------- จบรอบ / ออกจากเกม ----------
+  endRound(winner) {
+    const points = this.players.reduce((s, p) => s + p.hand.reduce((t, c) => t + cardPoints(c), 0), 0);
+    winner.score += points;
+    this.unoTarget = null;
+    this.pending = null;
+    const over = !this.target || winner.score >= this.target;
+    this.phase = over ? 'gameEnd' : 'roundEnd';
+    this.result = {
+      winner: winner.id,
+      name: winner.name,
+      points,
+      hands: this.players.map((p) => ({ id: p.id, name: p.name, score: p.score, hand: p.hand })),
+    };
+    this.log('win', `${winner.name} ${over ? 'ชนะเกม' : 'ชนะรอบนี้'}! +${points} แต้ม`);
+  }
+
+  removePlayer(pid) {
+    const i = this.players.findIndex((p) => p.id === pid);
+    if (i < 0) return;
+    const [gone] = this.players.splice(i, 1);
+    this.deck.unshift(...gone.hand);
+    this.log('leave', `${gone.name} ออกจากเกม`);
+    if (this.phase === 'gameEnd') return;
+    if (this.players.length < 2) {
+      const w = this.players[0];
+      this.phase = 'gameEnd';
+      this.turn = 0;
+      this.pending = null;
+      this.unoTarget = null;
+      if (w) this.result = { winner: w.id, name: w.name, points: 0, hands: [{ id: w.id, name: w.name, score: w.score, hand: w.hand }] };
+      return;
+    }
+    if (this.unoTarget === pid) this.unoTarget = null;
+    if (i <= this.dealer) this.dealer = (this.dealer - 1 + this.players.length) % this.players.length;
+    const wasTurn = i === this.turn;
+    if (i < this.turn) this.turn--;
+    if (wasTurn) {
+      // ส่งตาให้คนถัดไปตามทิศ
+      this.turn = this.dir === 1 ? i % this.players.length : (i - 1 + this.players.length) % this.players.length;
+      if (this.phase === 'chooseColor') this.color = COLORS[Math.floor(this.rng() * 4)];
+      if (this.phase !== 'roundEnd') { this.phase = 'play'; this.drawnId = null; this.pending = null; }
+    } else if (this.pending && this.pending.from === pid) {
+      this.pending = null; // คนลง +4 ออกไปแล้ว ยกเลิกบทลงโทษ
+      this.phase = 'play';
+    }
+  }
+
+  // เล่นแทนเมื่อผู้เล่นหลุด
+  autoAct() {
+    const pid = this.current.id;
+    if (this.phase === 'chooseColor') this.chooseColor(pid, COLORS[Math.floor(this.rng() * 4)]);
+    else if (this.phase === 'challenge') this.respondDraw4(pid, false);
+    else if (this.phase === 'drawn') this.pass(pid);
+    else if (this.phase === 'play') { this.draw(pid); if (this.phase === 'drawn') this.pass(pid); }
+  }
+
+  // มุมมองเฉพาะคน — ไม่ส่งไพ่ของคนอื่นออกจากเซิร์ฟเวอร์
+  view(pid) {
+    const me = this.players.find((p) => p.id === pid);
+    const over = this.phase === 'roundEnd' || this.phase === 'gameEnd';
+    const playing = !over && !!this.current;
+    return {
+      round: this.round,
+      target: this.target,
+      phase: this.phase,
+      dir: this.dir,
+      color: this.color,
+      top: this.top,
+      deckCount: this.deck.length,
+      turn: playing ? this.current.id : null,
+      players: this.players.map((p) => ({ id: p.id, name: p.name, count: p.hand.length, score: p.score })),
+      hand: me ? me.hand : [],
+      playable: me && playing ? this.playableIds(pid) : [],
+      drawnId: playing && this.current.id === pid ? this.drawnId : null,
+      pendingFrom: this.pending ? this.pending.from : null,
+      unoTarget: this.unoTarget,
+      saidUno: !!(me && me.saidUno),
+      result: over ? this.result : null,
+    };
+  }
+}
+
+module.exports = { Game, RuleError, buildDeck, cardPoints, COLORS };
