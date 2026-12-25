@@ -50,6 +50,7 @@ function enter(event) {
 }
 function goHome() {
   myRoom = null; state = null; logLines = []; mounted = null;
+  Music.track('calm');
   store.set('sessionStorage', 'tp-room', '');
   history.replaceState(null, '', location.pathname);
   closeModal();
@@ -121,6 +122,7 @@ function renderPicker() {
 function rerender() { if (state) render(); }
 function render() {
   if (!state) return;
+  Music.track(state.game ? state.type : 'calm');
   if (!state.game) { mounted = null; if (!isReading()) closeModal(); renderLobby(); return; }
   show('table');
   if (mounted !== state.type) {
@@ -169,6 +171,7 @@ const addBots = (n) => send('setBots', { count: state.members.filter((m) => m.bo
 $('botMinus').onclick = () => addBots(-1);
 $('botPlus').onclick = () => addBots(1);
 $('botLevel').onchange = () => send('setBotLevel', { level: $('botLevel').value });
+Music.init();
 $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText($('invite').value); toast('คัดลอกแล้ว'); }
   catch { $('invite').select(); toast('กดคัดลอกจากช่องด้านล่าง'); }

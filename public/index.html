@@ -74,7 +74,8 @@
 <main id="table" class="screen" hidden>
   <header>
     <span id="info"></span>
-    <span><button class="link rulesBtn">กติกา</button> <button class="link leaveBtn">ออก</button></span>
+    <span><button class="link musicBtn" type="button">🔊</button>
+      <button class="link rulesBtn">กติกา</button> <button class="link leaveBtn">ออก</button></span>
   </header>
   <div id="stage"></div>
 </main>
@@ -82,7 +83,9 @@
 <div id="modal" hidden><div class="paper sheet tape" id="modalBody" role="dialog" aria-modal="true"></div></div>
 <div id="toast" role="status"></div>
 
+<button id="musicFloat" class="link musicBtn" type="button">🔊</button>
 <script src="/socket.io/socket.io.js"></script>
+<script src="music.js"></script>
 <script src="client.js"></script>
 <!-- เพิ่มเกมใหม่: ใส่สคริปต์หน้าจอของเกมตรงนี้ -->
 <script src="games/uno.js"></script>

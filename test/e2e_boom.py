@@ -47,7 +47,7 @@ with sync_playwright() as p:
                     pg.click('#nopeBtn' if pg.locator('#nopeBtn').is_visible() and random.random() < .2 else '#passBtn', timeout=1000)
                     continue
                 if pg.locator('#deck').is_enabled():
-                    cards = pg.locator('#hand .card')
+                    cards = pg.locator('#hand .card.can')
                     if random.random() < .5 and cards.count():
                         cards.nth(random.randrange(cards.count())).click(position={'x': 12, 'y': 30}, timeout=1000)
                         if pg.locator('#playBtn').is_visible() and pg.locator('#playBtn').is_enabled():

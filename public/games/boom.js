@@ -92,6 +92,24 @@
     return null;
   }
 
+  // ใบนี้ใช้ได้ไหมในตาตัวเอง: ลงเดี่ยว ลงคู่/ตอง หรือเป็นส่วนของชุด 5 ใบ
+  function usable(card, g) {
+    const friends = g.players.some((p) => p.alive && p.id !== last.you && p.count);
+    if (['attack', 'skip', 'shuffle', 'future'].includes(card.kind)) return true;
+    if (card.kind === 'favor' && friends) return true;
+    if (friends && g.hand.filter((x) => x.kind === card.kind).length >= 2) return true;
+    return new Set(g.hand.map((x) => x.kind)).size >= 5 && g.discard.some((x) => x.kind !== 'bomb');
+  }
+  // ใบนี้เลือกเพิ่มจากที่เลือกไว้ได้ไหม (ไม่ได้ = เริ่มเลือกใหม่)
+  function joins(card, picked, g) {
+    const all = [...picked, card];
+    const kinds = new Set(all.map((x) => x.kind)).size;
+    const friends = g.players.some((p) => p.alive && p.id !== last.you && p.count);
+    if (kinds === 1) return friends && all.length <= 3;
+    return kinds === all.length && all.length <= 5
+      && new Set(g.hand.map((x) => x.kind)).size >= 5 && g.discard.some((x) => x.kind !== 'bomb');
+  }
+
   function choose(title, nodes, cls = 'choices') {
     const box = el('div', cls);
     box.append(...nodes);
@@ -216,7 +234,7 @@
     const label = { pair: 'ลงคู่: หยิบสุ่ม 1 ใบ', triple: 'ลงตอง: ขอไพ่ที่ระบุ', five: 'ลง 5 ใบ: เก็บจากกองทิ้ง' };
     $('playBtn').hidden = !(canDraw && selected.size);
     $('playBtn').disabled = !type;
-    $('playBtn').textContent = type ? label[type] || `ลง ${INFO[type].name}` : 'ชุดนี้ลงไม่ได้';
+    $('playBtn').textContent = type ? label[type] || `ลง ${INFO[type].name}` : 'เลือกใบคู่เพิ่ม';
     const canReact = inWindow && g.alive && g.pending.lastBy !== state.you;
     $('nopeBtn').hidden = !(canReact && g.hand.some((x) => x.kind === 'nope'));
     $('passBtn').hidden = !(canReact && !g.pending.passed);
@@ -225,12 +243,20 @@
     const order = Object.keys(INFO);
     $('hand').replaceChildren(...[...g.hand].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)).map((x) => {
       const n = cardEl(x, 'button');
-      n.classList.add('can');
+      // ช่วงค้าน กดได้เฉพาะ "ไม่ได้จ้ะ" · ในตาตัวเองกดได้เฉพาะใบที่ลงได้
+      const nopeNow = canReact && x.kind === 'nope';
+      const can = nopeNow || (g.alive && canDraw && usable(x, g));
+      n.classList.toggle('can', can);
+      n.disabled = !can;
       n.classList.toggle('sel', selected.has(x.id));
       n.setAttribute('aria-pressed', String(selected.has(x.id)));
       n.onclick = () => {
-        if (!canDraw) return toast(`${INFO[x.kind].name}: ${INFO[x.kind].hint}`);
-        if (selected.has(x.id)) selected.delete(x.id); else selected.add(x.id);
+        if (nopeNow) return act('nope');
+        if (selected.has(x.id)) selected.delete(x.id);
+        else {
+          if (!joins(x, g.hand.filter((y) => selected.has(y.id)), g)) selected.clear();
+          selected.add(x.id);
+        }
         render(last);
       };
       return n;
