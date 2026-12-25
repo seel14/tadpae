@@ -392,25 +392,36 @@ Object.assign(Game.prototype, {
   waitingOn() { return this.phase === 'roundEnd' || this.phase === 'gameEnd' ? null : this.current.id; },
   deadline() { return null; },
   // บอตตัดสินใจจากข้อมูลที่ตัวเองเห็นเท่านั้น คืน null ถ้าไม่มีอะไรต้องทำ
-  botMove(pid) {
+  botMove(pid, level = 'hard') {
     if (this.phase === 'roundEnd' || this.phase === 'gameEnd') return null;
     const me = this.player(pid);
-    if (this.unoTarget === pid) return { action: { type: 'uno' } };
+    const easy = level === 'easy';
+    const hard = level === 'hard';
+    const chance = (easyP, normalP, hardP) => this.rng() < (easy ? easyP : hard ? hardP : normalP);
+    const any = (list) => list[Math.floor(this.rng() * list.length)];
+    // บอตง่าย/กลางมีสิทธิ์ลืมประกาศ
+    if (this.unoTarget === pid) {
+      if (chance(0, 0.5, 1)) return { action: { type: 'uno' } };
+      if (this.current.id !== pid) return null; // ยังเป็นตาตัวเอง (เช่น หลังลงข้าม) ต้องเล่นต่อ
+    }
     // หน่วงก่อนจับ ให้คนมีเวลากดประกาศ
-    const caught = this.unoTarget ? { action: { type: 'catch' }, delay: 3 } : null;
+    const caught = this.unoTarget && this.unoTarget !== pid && chance(0, 0.4, 1) ? { action: { type: 'catch' }, delay: 3 } : null;
     if (this.current.id !== pid) return caught;
     const bestColor = () => {
+      if (easy) return any(COLORS);
       const n = (c) => me.hand.filter((x) => x.c === c).length;
       return [...COLORS].sort((a, b) => n(b) - n(a))[0];
     };
     const play = (card) => ({ action: { type: 'play', cardId: card.id, color: card.c === 'w' ? bestColor() : undefined } });
     if (this.phase === 'chooseColor') return { action: { type: 'color', color: bestColor() } };
-    if (this.phase === 'challenge') return { action: { type: this.rng() < 0.2 ? 'challenge' : 'accept' } };
+    if (this.phase === 'challenge') return { action: { type: chance(0, 0.1, 0.2) ? 'challenge' : 'accept' } };
     const ids = this.playableIds(pid);
     const cards = me.hand.filter((c) => ids.includes(c.id));
-    if (cards.length && me.hand.length === 2 && !me.saidUno) return { action: { type: 'uno' } };
+    if (cards.length && me.hand.length === 2 && !me.saidUno && chance(0.4, 0.75, 1)) return { action: { type: 'uno' } };
     // เก็บไพ่ดำไว้ใช้ทีหลัง
-    if (cards.length) return play(cards.find((c) => c.c !== 'w') || cards[0]);
+    // บอตง่ายบางทีมองไม่เห็นว่ามีใบลงได้ และเลือกใบแบบสุ่ม
+    if (easy && this.phase === 'play' && this.rng() < 0.25) return { action: { type: 'draw' } };
+    if (cards.length) return play(hard ? cards.find((c) => c.c !== 'w') || cards[0] : any(cards));
     return { action: { type: this.phase === 'drawn' ? 'pass' : 'draw' } };
   },
   timeout() {},

@@ -286,26 +286,29 @@ class Game {
   }
 
   // บอตใช้เฉพาะไพ่ในมือตัวเองกับข้อมูลที่ทุกคนเห็น ไม่แอบดูกองจั่ว
-  botMove(pid) {
+  botMove(pid, level = 'hard') {
     const p = this.players.find((x) => x.id === pid);
     if (!p || !p.alive || this.phase === 'gameEnd') return null;
     const pick = (list) => list[Math.floor(this.rng() * list.length)];
     const of = (kind) => p.hand.find((c) => c.kind === kind);
+    const easy = level === 'easy';
+    const hard = level === 'hard';
     const a = this.pending;
     if (this.phase === 'window') {
       if (a.lastBy === pid || a.passed.includes(pid)) return null;
       const cancelled = a.nopes % 2 === 1;
       const hitsMe = a.target === pid || (a.type === 'attack' && this.players[this.turn].id !== pid && this.alive.length === 2);
       const wanted = (hitsMe && !cancelled) || (a.from === pid && cancelled);
-      return { action: { type: of('nope') && wanted && this.rng() < 0.7 ? 'nope' : 'pass' } };
+      return { action: { type: of('nope') && wanted && this.rng() < (easy ? 0 : hard ? 0.7 : 0.3) ? 'nope' : 'pass' } };
     }
     if (this.waitingOn() !== pid) return null;
     if (this.phase === 'defuse') {
-      const pos = this.rng() < 0.4 ? 0 : Math.floor(this.rng() * (this.deck.length + 1));
+      const pos = hard && this.rng() < 0.4 ? 0 : Math.floor(this.rng() * (this.deck.length + 1));
       return { action: { type: 'insert', pos } };
     }
     if (this.phase === 'favor') {
       const keep = (c) => (c.kind === 'defuse' ? 3 : c.kind === 'nope' ? 2 : ANIMALS.includes(c.kind) ? 0 : 1);
+      if (easy) return { action: { type: 'give', cardId: pick(p.hand).id } };
       return { action: { type: 'give', cardId: [...p.hand].sort((x, y) => keep(x) - keep(y))[0].id } };
     }
     const others = this.alive.filter((x) => x !== p && x.hand.length);
@@ -313,8 +316,9 @@ class Game {
     const play = (cards, target) => ({ action: { type: 'play', cards: cards.map((c) => c.id), target: target && target.id } });
     // เสี่ยงมากขึ้น ยิ่งอยากเลี่ยงการจั่ว
     const dodge = of('skip') || of('attack') || of('shuffle');
-    if (dodge && this.rng() < (of('defuse') ? risk : risk * 3 + 0.1)) return play([dodge]);
-    if (others.length && this.rng() < 0.35) {
+    const careful = of('defuse') ? risk : risk * 3 + 0.1;
+    if (dodge && this.rng() < (easy ? 0.1 : hard ? careful : careful / 2)) return play([dodge]);
+    if (others.length && this.rng() < (easy ? 0.08 : hard ? 0.35 : 0.2)) {
       const pair = ANIMALS.map((k) => p.hand.filter((c) => c.kind === k)).find((l) => l.length >= 2);
       if (pair) return play(pair.slice(0, 2), pick(others));
       if (of('favor')) return play([of('favor')], pick(others));

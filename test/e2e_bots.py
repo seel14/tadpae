@@ -40,6 +40,8 @@ with sync_playwright() as p:
         a.click('#botPlus'); a.wait_for_selector('#botCount:text("1")')
         a.click('#botPlus'); a.wait_for_selector('#botCount:text("2")')
         assert a.locator('#botPlus').is_disabled()
+        assert a.input_value('#botLevel') == ('easy')
+        a.select_option('#botLevel', 'hard'); a.wait_for_timeout(200); assert a.input_value('#botLevel') == 'hard'
         a.screenshot(path=f'{shots}/{game}-lobby.png')
         if game == 'uno': a.select_option('#option', '0')
         a.click('#start'); c.wait_for_selector('#table:not([hidden])')

@@ -10,6 +10,7 @@ const PORT = process.env.PORT || 3000;
 const AFK_MS = Number(process.env.AFK_MS) || 30000;       // หลุดนานเท่านี้ ระบบเล่นแทน
 const EMPTY_ROOM_MS = 10 * 60 * 1000;
 const BOT_MS = Number(process.env.BOT_MS) || 1300;        // บอตคิดนานเท่านี้
+const BOT_LEVELS = ['easy', 'normal', 'hard'];
 const BOT_NAMES = ['🤖 กาว', '🤖 คลิป', '🤖 กระดุม'];
 
 const app = express();
@@ -42,6 +43,7 @@ function broadcast(room) {
       type: room.type,
       you: m.id,
       host: room.host,
+      botLevel: room.botLevel,
       members: room.members.map((x) => ({ id: x.id, name: x.name, bot: !!x.bot, online: !!(x.bot || x.socket) })),
       game: g ? g.view(m.id) : null,
       events,
@@ -57,7 +59,7 @@ function broadcast(room) {
 function nextBotMove(room) {
   if (!room.game || !room.members.some((x) => x.socket)) return null;
   const moves = room.members.filter((x) => x.bot)
-    .map((x) => ({ id: x.id, ...room.game.botMove(x.id) }))
+    .map((x) => ({ id: x.id, ...room.game.botMove(x.id, room.botLevel) }))
     .filter((x) => x.action);
   return moves.sort((a, b) => (a.delay || 1) - (b.delay || 1))[0] || null;
 }
@@ -187,7 +189,7 @@ io.on('connection', (socket) => {
     const type = gameOf(d.game).meta.id;
     if (rooms.size >= 500) throw new RuleError('เซิร์ฟเวอร์เต็ม');
     leaveCurrent();
-    const r = { code: newCode(), type, members: [], game: null, host: null };
+    const r = { code: newCode(), type, members: [], game: null, host: null, botLevel: 'easy' };
     rooms.set(r.code, r);
     const m = addMember(r, token, name);
     r.host = m.id;
@@ -242,6 +244,13 @@ io.on('connection', (socket) => {
       bots.push({ id: 'b' + Math.random().toString(36).slice(2, 9), token: null, name, socket: null, bot: true });
     }
     r.members = [...humans, ...bots];
+    broadcast(r);
+  });
+
+  on('setBotLevel', (d) => {
+    const r = asHost();
+    if (!BOT_LEVELS.includes(d.level)) throw new RuleError('ไม่มีระดับนี้');
+    r.botLevel = d.level;
     broadcast(r);
   });
 

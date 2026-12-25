@@ -15,7 +15,7 @@ for (const { id } of list) {
       let steps = 0;
       while (!g.isOver()) {
         assert.ok(++steps < 3000, `ค้าง เกมที่ ${k}`);
-        const mover = players.map((p) => ({ id: p.id, ...g.botMove(p.id) })).filter((m) => m.action)
+        const mover = players.map((p) => ({ id: p.id, ...g.botMove(p.id, ['easy', 'normal', 'hard'][k % 3]) })).filter((m) => m.action)
           .sort((a, b) => (a.delay || 1) - (b.delay || 1))[0];
         assert.ok(mover, `ไม่มีบอตเดิน เกมที่ ${k} ช่วง ${g.phase}`);
         g.act(mover.id, mover.action);

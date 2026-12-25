@@ -97,7 +97,7 @@ function endButtons(option) {
   if (state.host !== state.you) return [el('p', 'hint', 'รอหัวห้องเริ่มเกมใหม่')];
   const again = el('button', 'btn r', 'เล่นเกมใหม่');
   again.onclick = () => { mounted = null; send('start', { option }); };
-  const change = el('button', 'btn b', 'เปลี่ยนเกม');
+  const change = el('button', 'btn b', 'เปลี่ยนเกม / ปรับบอต');
   change.onclick = () => send('setGame', { game: state.type });
   return [again, change];
 }
@@ -152,6 +152,8 @@ function renderLobby() {
   $('optionBox').hidden = !meta.options.length;
   const bots = state.members.filter((m) => m.bot).length;
   $('botCount').textContent = bots;
+  $('levelBox').hidden = !bots;
+  $('botLevel').value = state.botLevel;
   $('botMinus').disabled = !bots;
   $('botPlus').disabled = state.members.length >= meta.max;
   $('start').disabled = state.members.length < meta.min;
@@ -166,6 +168,7 @@ $('start').onclick = () => { mounted = null; send('start', { option: Number($('o
 const addBots = (n) => send('setBots', { count: state.members.filter((m) => m.bot).length + n });
 $('botMinus').onclick = () => addBots(-1);
 $('botPlus').onclick = () => addBots(1);
+$('botLevel').onchange = () => send('setBotLevel', { level: $('botLevel').value });
 $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText($('invite').value); toast('คัดลอกแล้ว'); }
   catch { $('invite').select(); toast('กดคัดลอกจากช่องด้านล่าง'); }

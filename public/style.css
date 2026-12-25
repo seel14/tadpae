@@ -109,3 +109,4 @@ header{width:100%;display:flex;justify-content:space-between;align-items:center;
 .bots .link{font-size:22px;width:44px;height:40px}
 .bots .link:disabled{opacity:.35;cursor:default}
 .bots output{min-width:24px;font-size:22px}
+#levelBox{display:flex;flex-direction:column;gap:4px}
