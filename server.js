@@ -12,7 +12,7 @@ const EMPTY_ROOM_MS = 10 * 60 * 1000;
 const BOT_MS = Number(process.env.BOT_MS) || 1300;        // บอตคิดนานเท่านี้
 const LEVELS = ['easy', 'normal', 'hard'];
 const BOT_LEVELS = [...LEVELS, 'random']; // random = สุ่มให้แต่ละตัวตอนเริ่มเกม
-const BOT_NAMES = ['🤖 กาว', '🤖 คลิป', '🤖 กระดุม', '🤖 เชือก', '🤖 หมุด', '🤖 ดินสอ', '🤖 ยางลบ'];
+const BOT_NAMES = ['🤖 กาว', '🤖 คลิป', '🤖 กระดุม', '🤖 เชือก', '🤖 หมุด', '🤖 ดินสอ', '🤖 ยางลบ', '🤖 ลวด', '🤖 จุก', '🤖 ตะปู', '🤖 ฟาง'];
 
 const app = express();
 app.use(express.static(path.join(__dirname, 'public')));

@@ -19,13 +19,19 @@ const FX = (() => {
     defuse: () => ['✂️', 'ฉับ! รอด', '#5aa469'],
     boom: () => ['💥', 'ปัง!', '#e4604e'],
     win: () => ['🏆', 'ชนะ!', '#f2b632'],
+    night: () => ['🌙', 'ราตรีมาเยือน', '#3b3a5c'],
+    dawn: () => ['☀️', 'เช้าแล้ว', '#c98a0c'],
+    safe: () => ['🕊️', 'ปลอดภัย', '#5aa469'],
+    death: () => ['💀', 'ตายแล้ว', '#4a3f45'],
+    shot: () => ['🏹', 'โดนยิง!', '#b23f31'],
+    wolfwin: () => ['🐺', 'หมาป่าชนะ', '#4a3f45'],
     bomb: () => ['💣', 'ตบกอง!', '#b23f31'],
     clear: () => ['🧹', 'ล้างกอง', '#8a6a52'],
     out: (e) => [e.n === 0 ? '👑' : '🏁', e.title, e.n === 0 ? '#c98a0c' : '#4a86c5'],
     dethrone: () => ['👑', 'คิงตกสวรรค์!', '#4a3f45'],
     tax: (e) => ['🎁', `ส่งส่วย ${e.n} ใบ`, '#7b5ea7'],
   };
-  const BIG = ['boom', 'win', 'plus', 'catch', 'attack', 'bomb', 'dethrone'];
+  const BIG = ['death', 'wolfwin', 'shot', 'boom', 'win', 'plus', 'catch', 'attack', 'bomb', 'dethrone'];
   const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let queue = Promise.resolve();
   let waiting = 0;
@@ -59,7 +65,7 @@ const FX = (() => {
     const layer = make(`fx fx-${e.fx}${mine ? ' mine' : ''}`);
     const badge = make('badge');
     badge.style.backgroundColor = color;
-    badge.append(make('icon', icon), make('label', mine && e.fx === 'boom' ? 'คุณโดนระเบิด!' : mine && ['plus', 'skip', 'attack', 'steal', 'wild4'].includes(e.fx) ? `คุณ${label}` : label));
+    badge.append(make('icon', icon), make('label', mine && e.fx === 'boom' ? 'คุณโดนระเบิด!' : mine && ['plus', 'skip', 'attack', 'steal', 'wild4', 'death', 'shot'].includes(e.fx) ? `คุณ${label}` : label));
     layer.append(badge);
     document.body.append(layer);
     Music.sfx(e.fx);
@@ -81,7 +87,7 @@ const FX = (() => {
       }
       // ป้ายพุ่งเข้าหาคนที่โดน
       const to = e.who && !['boom', 'win', 'defuse'].includes(e.fx)
-        && (mine ? document.getElementById('hand') : document.querySelector(`.opp[data-pid="${e.who}"]`));
+        && (mine ? document.getElementById('hand') : document.querySelector(`.opp[data-pid="${e.who}"], .who[data-pid="${e.who}"]`));
       const box = to && to.getBoundingClientRect();
       const dx = box ? box.left + box.width / 2 - x : 0;
       const dy = box ? box.top + box.height / 2 - y : -40;

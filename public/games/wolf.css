@@ -1,0 +1,26 @@
+#stage.wolf{gap:6px;justify-content:flex-start;padding-bottom:calc(8px + env(safe-area-inset-bottom));max-width:620px;margin:0 auto}
+.wolf.night{--panel:#3b3a5c}
+.wolf.night #wTop,.wolf.night #wHint{color:#fff;background:#3b3a5c}
+.wolf.night #wChat{background:#2f2d47;color:#f4f0ff}
+.wolf.night .msg.sys{color:#ffe78a}
+#wTop{display:flex;gap:12px;background:var(--cream);padding:2px 16px;box-shadow:2px 3px 0 rgba(58,46,42,.25);font-size:16px}
+#wRole{display:flex;align-items:center;gap:8px;background:var(--grain),#ffe78a;padding:3px 10px;border-radius:8px;font-size:12px;font-weight:700;width:100%}
+#wRole svg{width:34px;height:34px;flex:none}
+#wGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;width:100%}
+.wolf .who{position:relative;font:inherit;color:var(--ink);background:var(--grain),var(--cream);border:0;border-radius:8px 4px 10px 5px;padding:2px;display:flex;flex-direction:column;align-items:center;line-height:1.3;box-shadow:2px 3px 0 rgba(58,46,42,.25)}
+.wolf .who svg{width:36px;height:36px}
+.wolf .who b{font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wolf .who small{font-size:10px;min-height:13px}
+.wolf .who.can{cursor:pointer;outline:2px dashed var(--kraft)}
+.wolf .who.sel{outline:3px solid var(--r);background:var(--grain),#ffe1db}
+.wolf .who.dead{opacity:.55}
+.wolf .who .tally{position:absolute;top:-4px;right:-3px;min-width:20px;height:20px;border-radius:10px;background:var(--r);color:#fff;font-style:normal;font-weight:700;font-size:12px}
+#wHint{font-size:13px;font-weight:700;text-align:center;background:var(--cream);padding:0 10px}
+#wActions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;font-size:14px}
+#wChat{flex:1;min-height:90px;width:100%;overflow-y:auto;background:var(--cream);border-radius:8px;padding:6px 10px;font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.msg.sys{font-weight:700;color:#8a3b2f}
+.msg.wolf{color:#b23f31}
+.msg.dead{opacity:.65}
+#wForm{display:flex;gap:6px;width:100%}
+#wForm input{text-align:left;padding:8px 10px}
+@media (max-height:700px){.wolf .who svg{width:26px;height:26px}#wRole svg{width:24px;height:24px}}

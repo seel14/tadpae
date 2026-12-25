@@ -16,6 +16,11 @@ const Music = (() => {
              9, _, 12, _, 16, _, 21, _, 19, _, 16, _, 12, _, _, _, 11, _, 14, _, 16, 15, 14, 11, 9, _, _, 4, 9, _, _, _],
       bass: [-15, -8, -15, -8, -10, -3, -10, -3, -15, -8, -19, -12, -20, -13, -15, -15],
     },
+    wolf: { // หมู่บ้านหมาป่า: ช้า เงียบ ชวนระแวง
+      bpm: 66, wave: 'triangle', hold: 0.5,
+      lead: [-3, _, _, 4, _, _, 0, _, -1, _, _, _, _, _, _, _, 2, _, _, 5, _, _, 4, _, -3, _, _, _, _, _, _, _],
+      bass: [-27, -27, -28, -28, -31, -31, -32, -27],
+    },
   };
   let ctx = null, out = null, timer = null, step = 0, nextAt = 0, name = 'calm';
   let on = true;
@@ -93,6 +98,9 @@ const Music = (() => {
     bomb: [[250, 50, 0, .4, 'square'], [500, 100, .05, .3, 'sawtooth']], clear: [[700, 300, 0, .15, 'sine']],
     out: [[523, 523, 0, .12, 'triangle'], [784, 784, .12, .25, 'triangle']], dethrone: [[400, 100, 0, .5, 'sawtooth'], [300, 70, .2, .6, 'square']],
     tax: [[600, 900, 0, .15, 'triangle']],
+    night: [[440, 220, 0, .6, 'sine']], dawn: [[440, 880, 0, .4, 'triangle']], safe: [[660, 990, 0, .25, 'sine']],
+    death: [[220, 110, 0, .5, 'triangle'], [165, 80, .25, .6, 'triangle']], shot: [[900, 60, 0, .25, 'square']],
+    wolfwin: [[300, 600, 0, .5, 'sawtooth'], [600, 250, .5, .8, 'sawtooth']],
   };
   function sfx(kind) {
     if (!on || !ctx || ctx.state !== 'running' || !SFX[kind]) return;

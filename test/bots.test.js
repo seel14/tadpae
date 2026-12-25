@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { games, list: all } = require('../games');
-const list = all.filter((g) => g.id !== 'slave'); // สลาฟทดสอบใน slave.test.js
+const list = all.filter((g) => ['uno', 'boom'].includes(g.id)); // สลาฟและหมาป่ามีไฟล์ทดสอบของตัวเอง
 
 for (const { id } of list) {
   test(`${id}: บอตล้วน 500 เกม เล่นจนจบ ทุกคำสั่งถูกกติกา`, () => {

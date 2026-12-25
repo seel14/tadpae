@@ -162,7 +162,7 @@ function renderLobby() {
   $('botMinus').disabled = !bots;
   $('botPlus').disabled = $('botMax').disabled = state.members.length >= meta.max;
   $('start').disabled = state.members.length < meta.min;
-  $('start').textContent = state.members.length < meta.min ? 'รอเพื่อนเข้าห้อง…' : `เริ่มเกม (${state.members.length} คน)`;
+  $('start').textContent = state.members.length < meta.min ? `ต้องมีอย่างน้อย ${meta.min} คน (เพิ่มบอตได้)` : `เริ่มเกม (${state.members.length} คน)`;
 }
 
 // ---------- ปุ่ม ----------
