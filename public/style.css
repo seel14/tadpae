@@ -105,3 +105,7 @@ header{width:100%;display:flex;justify-content:space-between;align-items:center;
 .boom #hand .card+.card:not(:first-child){margin-left:-3px}
 #hostBox{display:flex;flex-direction:column;gap:10px}
 #hostBox[hidden]{display:none}
+.bots{display:flex;align-items:center;justify-content:center;gap:12px;font-weight:700}
+.bots .link{font-size:22px;width:44px;height:40px}
+.bots .link:disabled{opacity:.35;cursor:default}
+.bots output{min-width:24px;font-size:22px}

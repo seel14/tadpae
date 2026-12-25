@@ -391,6 +391,28 @@ Object.assign(Game.prototype, {
   isOver() { return this.phase === 'gameEnd'; },
   waitingOn() { return this.phase === 'roundEnd' || this.phase === 'gameEnd' ? null : this.current.id; },
   deadline() { return null; },
+  // บอตตัดสินใจจากข้อมูลที่ตัวเองเห็นเท่านั้น คืน null ถ้าไม่มีอะไรต้องทำ
+  botMove(pid) {
+    if (this.phase === 'roundEnd' || this.phase === 'gameEnd') return null;
+    const me = this.player(pid);
+    if (this.unoTarget === pid) return { action: { type: 'uno' } };
+    // หน่วงก่อนจับ ให้คนมีเวลากดประกาศ
+    const caught = this.unoTarget ? { action: { type: 'catch' }, delay: 3 } : null;
+    if (this.current.id !== pid) return caught;
+    const bestColor = () => {
+      const n = (c) => me.hand.filter((x) => x.c === c).length;
+      return [...COLORS].sort((a, b) => n(b) - n(a))[0];
+    };
+    const play = (card) => ({ action: { type: 'play', cardId: card.id, color: card.c === 'w' ? bestColor() : undefined } });
+    if (this.phase === 'chooseColor') return { action: { type: 'color', color: bestColor() } };
+    if (this.phase === 'challenge') return { action: { type: this.rng() < 0.2 ? 'challenge' : 'accept' } };
+    const ids = this.playableIds(pid);
+    const cards = me.hand.filter((c) => ids.includes(c.id));
+    if (cards.length && me.hand.length === 2 && !me.saidUno) return { action: { type: 'uno' } };
+    // เก็บไพ่ดำไว้ใช้ทีหลัง
+    if (cards.length) return play(cards.find((c) => c.c !== 'w') || cards[0]);
+    return { action: { type: this.phase === 'drawn' ? 'pass' : 'draw' } };
+  },
   timeout() {},
 });
 

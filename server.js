@@ -9,6 +9,8 @@ const { games, list } = require('./games');
 const PORT = process.env.PORT || 3000;
 const AFK_MS = Number(process.env.AFK_MS) || 30000;       // หลุดนานเท่านี้ ระบบเล่นแทน
 const EMPTY_ROOM_MS = 10 * 60 * 1000;
+const BOT_MS = Number(process.env.BOT_MS) || 1300;        // บอตคิดนานเท่านี้
+const BOT_NAMES = ['🤖 กาว', '🤖 คลิป', '🤖 กระดุม'];
 
 const app = express();
 app.use(express.static(path.join(__dirname, 'public')));
@@ -40,7 +42,7 @@ function broadcast(room) {
       type: room.type,
       you: m.id,
       host: room.host,
-      members: room.members.map((x) => ({ id: x.id, name: x.name, online: !!x.socket })),
+      members: room.members.map((x) => ({ id: x.id, name: x.name, bot: !!x.bot, online: !!(x.bot || x.socket) })),
       game: g ? g.view(m.id) : null,
       events,
     });
@@ -48,6 +50,40 @@ function broadcast(room) {
   }
   scheduleAfk(room);
   scheduleDeadline(room);
+  scheduleBots(room);
+}
+
+// ทำทีละตัว ทีละการกระทำ และเล่นเฉพาะตอนมีคนจริงออนไลน์
+function nextBotMove(room) {
+  if (!room.game || !room.members.some((x) => x.socket)) return null;
+  const moves = room.members.filter((x) => x.bot)
+    .map((x) => ({ id: x.id, ...room.game.botMove(x.id) }))
+    .filter((x) => x.action);
+  return moves.sort((a, b) => (a.delay || 1) - (b.delay || 1))[0] || null;
+}
+
+function scheduleBots(room) {
+  const move = nextBotMove(room);
+  const delay = move ? (move.delay || 1) : null;
+  // มีคิวที่เร็วเท่ากันหรือเร็วกว่าอยู่แล้ว ไม่ต้องเริ่มจับเวลาใหม่
+  if (room.botTimer && delay !== null && room.botDelay <= delay) return;
+  clearTimeout(room.botTimer);
+  room.botTimer = null;
+  if (!move) return;
+  room.botDelay = delay;
+  room.botTimer = setTimeout(() => {
+    room.botTimer = null;
+    const now = nextBotMove(room);
+    if (!now) return;
+    try {
+      room.game.act(now.id, now.action);
+    } catch (e) {
+      console.error('bot', e.message);
+      if (room.game.waitingOn() !== now.id) return;
+      room.game.autoAct();
+    }
+    broadcast(room);
+  }, BOT_MS * delay);
 }
 
 // ช่วงรอที่มีเวลาจำกัด (เช่น รอคนค้านคำสั่ง)
@@ -69,7 +105,7 @@ function scheduleDeadline(room) {
 function scheduleAfk(room) {
   const actor = room.game ? room.game.waitingOn() : null;
   const m = room.members.find((x) => x.id === actor);
-  const needed = m && !m.socket && room.members.some((x) => x.socket);
+  const needed = m && !m.bot && !m.socket && room.members.some((x) => x.socket);
   const key = needed ? actor : null;
   if (room.afkKey === key) return;
   clearTimeout(room.afkTimer);
@@ -86,14 +122,16 @@ function destroy(room) {
   clearTimeout(room.afkTimer);
   clearTimeout(room.deadlineTimer);
   clearTimeout(room.emptyTimer);
+  clearTimeout(room.botTimer);
   rooms.delete(room.code);
 }
 
 function dropMember(room, member) {
   room.members = room.members.filter((x) => x !== member);
   if (room.game) room.game.removePlayer(member.id);
-  if (!room.members.length) return destroy(room);
-  if (room.host === member.id) room.host = (room.members.find((x) => x.socket) || room.members[0]).id;
+  const humans = room.members.filter((x) => !x.bot);
+  if (!humans.length) return destroy(room);
+  if (room.host === member.id) room.host = (humans.find((x) => x.socket) || humans[0]).id;
   broadcast(room);
 }
 
@@ -163,12 +201,17 @@ io.on('connection', (socket) => {
     const r = rooms.get(String(d.code || '').toUpperCase());
     if (!r) throw new RuleError('ไม่พบห้องนี้');
     // กลับเข้าที่เดิม: token ตรง หรือ ชื่อตรงกับคนที่หลุดอยู่
-    let m = r.members.find((x) => x.token === token) || r.members.find((x) => !x.socket && x.name === name);
+    let m = r.members.find((x) => x.token === token) || r.members.find((x) => !x.bot && !x.socket && x.name === name);
     if (!m) {
       const { max } = games[r.type].meta;
       if (r.game) throw new RuleError('ห้องนี้เริ่มเกมไปแล้ว');
-      if (r.members.length >= max) throw new RuleError(`ห้องเต็มแล้ว (${max} คน)`);
       if (r.members.some((x) => x.name === name)) throw new RuleError('ชื่อนี้มีคนใช้ในห้องแล้ว');
+      if (r.members.length >= max) {
+        // คนจริงมาก่อนบอต: ถ้าเต็มเพราะมีบอต เอาบอตตัวท้ายออก
+        const bot = r.members.findLast((x) => x.bot);
+        if (!bot) throw new RuleError(`ห้องเต็มแล้ว (${max} คน)`);
+        r.members = r.members.filter((x) => x !== bot);
+      }
     }
     if (room !== r) leaveCurrent();
     if (!m) m = addMember(r, token, name);
@@ -187,10 +230,25 @@ io.on('connection', (socket) => {
     broadcast(r);
   });
 
+  on('setBots', (d) => {
+    const r = asHost();
+    const humans = r.members.filter((x) => !x.bot);
+    const room4 = games[r.type].meta.max - humans.length;
+    if (!Number.isInteger(d.count) || d.count < 0 || d.count > room4) throw new RuleError(`เพิ่มบอตได้ไม่เกิน ${room4} ตัว`);
+    r.game = null; // กลับไปห้องรอ
+    const bots = r.members.filter((x) => x.bot).slice(0, d.count);
+    while (bots.length < d.count) {
+      const name = BOT_NAMES.find((n) => !r.members.concat(bots).some((x) => x.name === n)) || `🤖 บอต ${bots.length + 1}`;
+      bots.push({ id: 'b' + Math.random().toString(36).slice(2, 9), token: null, name, socket: null, bot: true });
+    }
+    r.members = [...humans, ...bots];
+    broadcast(r);
+  });
+
   on('start', (d) => {
     const r = asHost();
     const mod = games[r.type];
-    const ready = r.members.filter((x) => x.socket);
+    const ready = r.members.filter((x) => x.socket || x.bot);
     if (ready.length < mod.meta.min) throw new RuleError(`ต้องมีอย่างน้อย ${mod.meta.min} คน`);
     r.members = ready;
     r.game = mod.create(r.members, d.option);

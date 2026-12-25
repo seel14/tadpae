@@ -150,6 +150,10 @@ function renderLobby() {
     select.replaceChildren(...meta.options.map((o) => { const n = el('option', '', o.label); n.value = o.value; return n; }));
   }
   $('optionBox').hidden = !meta.options.length;
+  const bots = state.members.filter((m) => m.bot).length;
+  $('botCount').textContent = bots;
+  $('botMinus').disabled = !bots;
+  $('botPlus').disabled = state.members.length >= meta.max;
   $('start').disabled = state.members.length < meta.min;
   $('start').textContent = state.members.length < meta.min ? 'รอเพื่อนเข้าห้อง…' : `เริ่มเกม (${state.members.length} คน)`;
 }
@@ -159,6 +163,9 @@ $('create').onclick = () => enter('create');
 $('join').onclick = () => enter('join');
 $('code').onkeydown = (e) => { if (e.key === 'Enter') enter('join'); };
 $('start').onclick = () => { mounted = null; send('start', { option: Number($('option').value) }); };
+const addBots = (n) => send('setBots', { count: state.members.filter((m) => m.bot).length + n });
+$('botMinus').onclick = () => addBots(-1);
+$('botPlus').onclick = () => addBots(1);
 $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText($('invite').value); toast('คัดลอกแล้ว'); }
   catch { $('invite').select(); toast('กดคัดลอกจากช่องด้านล่าง'); }

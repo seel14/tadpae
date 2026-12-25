@@ -31,6 +31,11 @@
 ตอนนี้มี ตัดแปะ! (games/uno.js) และ ประทัดซ่อน! (games/boom.js)
 
 ### เพิ่มเกมใหม่
-1. `games/<id>.js` export `{ meta, create }` (ดู `games/boom.js`): game ต้องมี `act`, `view`, `drainEvents`, `drainPrivates`, `isOver`, `waitingOn`, `autoAct`, `removePlayer`, `deadline`, `timeout`
+1. `games/<id>.js` export `{ meta, create }` (ดู `games/boom.js`): game ต้องมี `act`, `view`, `drainEvents`, `drainPrivates`, `isOver`, `waitingOn`, `autoAct`, `botMove`, `removePlayer`, `deadline`, `timeout`
 2. `public/games/<id>.js` ลงทะเบียน `GAMES.<id> = { rules, mount, render, private }`
 3. ใส่ `<script>` ใน `public/index.html`
+
+## บอต
+
+หัวห้องเพิ่ม/ลดบอตได้ในห้องรอ (คนรวมบอตไม่เกิน 4) ถ้ามีคนจริงเข้าห้องที่เต็ม บอตจะออกให้
+บอตตัดสินใจจากข้อมูลที่ตัวเองเห็นเท่านั้น และหยุดเล่นเมื่อไม่มีคนจริงออนไลน์
